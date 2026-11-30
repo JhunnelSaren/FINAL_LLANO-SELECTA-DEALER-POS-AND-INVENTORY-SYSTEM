@@ -698,20 +698,8 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* QUICK DEMO ACCESS & FOOTER BRANDING */}
+              {/* FOOTER BRANDING */}
               <div className="border-t pt-5 space-y-4">
-                <div className="flex flex-wrap items-center gap-6 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={loginPage.showSocialButtons}
-                      onChange={(e) => setLoginPage({ ...loginPage, showSocialButtons: e.target.checked })}
-                      className="rounded text-rose-600 focus:ring-rose-500"
-                    />
-                    <span className="font-semibold">Show quick demo access button</span>
-                  </label>
-                </div>
-
                 <div className="pt-2">
                   <h3 className="text-sm font-bold text-slate-800 mb-1">Login Homepage Footer Details</h3>
                   <p className="text-xs text-slate-500 mb-3">
