@@ -216,9 +216,11 @@ router.post('/login-page/upload', authenticateToken, requireRole('Admin'), image
 // GET /api/settings/header (Accessible to all authenticated staff & admin for top header location bar)
 router.get('/header', authenticateToken, async (_req, res: Response) => {
   try {
-    const raw = await prisma.$queryRaw<any[]>`SELECT headerSubtitle, dealerName FROM systemsetting LIMIT 1`.catch(() => []);
-    const subtitle = raw[0]?.headerSubtitle || 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan';
-    const dealer = raw[0]?.dealerName || 'Llano Selecta Dealer';
+    const settings = await prisma.systemSetting.findFirst({
+      select: { headerSubtitle: true, dealerName: true },
+    });
+    const subtitle = settings?.headerSubtitle || 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan';
+    const dealer = settings?.dealerName || 'Llano Selecta Dealer';
     res.json({ headerSubtitle: subtitle, dealerName: dealer });
   } catch (err: any) {
     res.json({
@@ -249,8 +251,7 @@ router.get('/', authenticateToken, requireRole('Admin'), async (_req, res: Respo
       });
     }
     const { mondayRoute, tuesdayRoute, wednesdayActivity, thursdayRoute, fridayRoute, ...operatingSettings } = settings;
-    const rawSetting = await prisma.$queryRaw<any[]>`SELECT headerSubtitle FROM systemsetting WHERE id = ${settings.id} LIMIT 1`.catch(() => []);
-    const headerSubtitle = rawSetting[0]?.headerSubtitle || 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan';
+    const headerSubtitle = settings.headerSubtitle || 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan';
     res.json({ ...operatingSettings, headerSubtitle });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -275,6 +276,7 @@ router.put('/', authenticateToken, requireRole('Admin'), async (req: Authenticat
 
     const current = await prisma.systemSetting.findFirst();
     const id = current?.id || 'SYSTEM_SETTINGS';
+    const cleanSubtitle = headerSubtitle !== undefined ? String(headerSubtitle).trim() : undefined;
 
     const updated = await prisma.systemSetting.upsert({
       where: { id },
@@ -283,6 +285,7 @@ router.put('/', authenticateToken, requireRole('Admin'), async (req: Authenticat
         address,
         contactNumber,
         receiptHeader,
+        headerSubtitle: cleanSubtitle,
         defaultQuotaTarget: defaultQuotaTarget !== undefined ? Number(defaultQuotaTarget) : undefined,
         freezerTotalFee: freezerTotalFee !== undefined ? Number(freezerTotalFee) : undefined,
         freezerProductAllocation: freezerProductAllocation !== undefined ? Number(freezerProductAllocation) : undefined,
@@ -295,6 +298,7 @@ router.put('/', authenticateToken, requireRole('Admin'), async (req: Authenticat
         address: address || 'Sayre Highway, Valencia City, Bukidnon',
         contactNumber: contactNumber || '0917-123-4567',
         receiptHeader: receiptHeader || 'Llano Selecta Authorized Dealer',
+        headerSubtitle: cleanSubtitle ?? null,
         defaultQuotaTarget: Number(defaultQuotaTarget) || 1000000.00,
         freezerTotalFee: Number(freezerTotalFee) || 10000.00,
         freezerProductAllocation: Number(freezerProductAllocation) || 9000.00,
@@ -303,19 +307,14 @@ router.put('/', authenticateToken, requireRole('Admin'), async (req: Authenticat
       },
     });
 
-    if (headerSubtitle !== undefined) {
-      await prisma.$executeRawUnsafe(
-        `UPDATE \`systemsetting\` SET \`headerSubtitle\` = ? WHERE \`id\` = ?`,
-        String(headerSubtitle).trim(),
-        id
-      ).catch((err) => console.error('Failed to update headerSubtitle:', err));
-    }
-
     await recordAudit('Update Settings', 'Settings', req.user?.name || 'Admin', {
       dealerName,
-      headerSubtitle: headerSubtitle !== undefined ? String(headerSubtitle).trim() : undefined,
+      headerSubtitle: cleanSubtitle,
     });
-    res.json({ ...updated, headerSubtitle: headerSubtitle !== undefined ? String(headerSubtitle).trim() : 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan' });
+    res.json({
+      ...updated,
+      headerSubtitle: updated.headerSubtitle || 'Sayre Hwy, Valencia City • San Fernando • Cabanglasan',
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

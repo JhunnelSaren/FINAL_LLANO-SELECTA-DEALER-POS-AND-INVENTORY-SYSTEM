@@ -49,10 +49,23 @@ npm run build
 npm test
 ```
 
-## Vercel and Turso deployment
+## Online and offline databases
 
-The Vercel project is configured to build the Vite client and Express API from this repository. Production must use `DB_PROVIDER=turso` and the `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` values from the Turso database. Set a unique `JWT_SECRET` for production. Persistent image and receipt uploads use Vercel Blob through `BLOB_READ_WRITE_TOKEN`; Vercel Functions cannot retain files written to their local filesystem.
+The laptop uses Laragon MySQL (`DB_PROVIDER=mysql`, database `llano_selecta_db`). That keeps working when the internet is down. Start Laragon, then run `npm run dev`.
 
-For a new empty Turso database, set the Turso values in the environment and run `npm run db:init:turso` once. This command stops if it finds existing tables. Do not run it against a database that already contains production data.
+The Vercel site cannot reach Laragon. It uses Supabase Postgres. Set these Vercel environment variables:
 
-Keep the existing local SQLite database as the source of POS records during setup. Before production is opened to staff, transfer the required records and any referenced uploads into Turso and Vercel Blob, then verify the first admin sign-in and key POS workflows.
+- `DB_PROVIDER=supabase`
+- `SUPABASE_DATABASE_URL` — Supabase pooled connection, port 6543
+- `SUPABASE_DIRECT_URL` — Supabase direct connection, port 5432
+- `JWT_SECRET` — a long private secret, different from any shared example
+
+From the project folder, with those two Supabase URLs also present in `server/.env`, publish the current Laragon records once:
+
+```powershell
+npm run db:copy:laragon-to-supabase
+```
+
+That creates the Supabase tables and copies the Laragon rows. It does not change the Laragon database. Later edits on the laptop stay in Laragon until you run the copy again. Edits on the public site stay in Supabase.
+
+Persistent image and receipt uploads on Vercel use Vercel Blob through `BLOB_READ_WRITE_TOKEN`. Vercel Functions cannot retain files written to their local filesystem.

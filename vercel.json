@@ -7,7 +7,7 @@
   "framework": "vite",
   "functions": {
     "api/index.js": {
-      "includeFiles": ["server/uploads/login-bg-modern.jpg", "server/uploads/sample_freezer_barcode.png"],
+      "includeFiles": ["server/uploads/login-bg-modern.jpg", "server/uploads/sample_freezer_barcode.png", "server/generated-prisma-postgres/**", "server/generated-prisma/**", "server/generated-prisma-sqlite/**"],
       "regions": ["sin1"],
       "maxDuration": 30
     }

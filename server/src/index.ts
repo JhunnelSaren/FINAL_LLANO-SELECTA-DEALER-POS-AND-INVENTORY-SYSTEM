@@ -24,6 +24,7 @@ import settingsRoutes from './routes/settings.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import syncRoutes from './routes/sync.routes.js';
 import { deactivateDormantCustomers } from './customers.service.js';
+import prisma, { databaseProvider } from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -68,13 +69,25 @@ if (!process.env.VERCEL) {
 }
 
 // Health check
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'Healthy',
-    system: 'Llano Selecta Dealer POS and Inventory System',
-    timezone: 'Asia/Manila',
-    timestamp: new Date().toISOString(),
-  });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await prisma.$queryRawUnsafe('SELECT 1');
+    res.json({
+      status: 'Healthy',
+      system: 'Llano Selecta Dealer POS and Inventory System',
+      database: databaseProvider,
+      timezone: 'Asia/Manila',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Health check database error:', error);
+    res.status(503).json({
+      status: 'Unhealthy',
+      system: 'Llano Selecta Dealer POS and Inventory System',
+      database: databaseProvider,
+      error: 'Database connection failed',
+    });
+  }
 });
 
 // Mount modular API routes

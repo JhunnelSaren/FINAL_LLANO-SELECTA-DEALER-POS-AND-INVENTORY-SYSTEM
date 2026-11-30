@@ -22,7 +22,9 @@
     "prisma:safe-sync": "npm run prisma:safe-sync --prefix server",
     "db:sync:sqlite": "npm run db:sync:sqlite --prefix server",
     "db:push:sqlite": "npm run db:push:sqlite --prefix server",
-    "db:init:turso": "npm run db:init:turso --prefix server"
+    "db:init:turso": "npm run db:init:turso --prefix server",
+    "db:push:supabase": "npm run db:push:supabase --prefix server",
+    "db:copy:laragon-to-supabase": "npm run db:copy:laragon-to-supabase --prefix server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

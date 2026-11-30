@@ -360,10 +360,11 @@ router.post('/adjustment-requests/:id/approve', authenticateToken, requireRole('
   const { id } = req.params;
   const { notes } = req.body || {};
   try {
-    const rows = await prisma.$queryRaw<any[]>`
-      SELECT * FROM \`stockadjustmentrequest\` WHERE \`id\` = ${id} LIMIT 1
-    `;
-    const request = rows[0];
+    const request = (prisma as any).stockAdjustmentRequest
+      ? await (prisma as any).stockAdjustmentRequest.findUnique({ where: { id } })
+      : (await prisma.$queryRaw<any[]>`
+          SELECT * FROM \`stockadjustmentrequest\` WHERE \`id\` = ${id} LIMIT 1
+        `)[0];
     if (!request) {
       return res.status(404).json({ error: 'Adjustment request not found.' });
     }

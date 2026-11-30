@@ -1,5 +1,6 @@
 import { PrismaClient as MySQLPrismaClient } from '../generated-prisma/index.js';
 import { PrismaClient as SQLitePrismaClient } from '../generated-prisma-sqlite/index.js';
+import { PrismaClient as PostgresPrismaClient } from '../generated-prisma-postgres/index.js';
 import { PrismaLibSQL } from '@prisma/adapter-libsql';
 import { createClient } from '@libsql/client';
 import { createTursoSyncPrismaAdapter } from './turso-sync.js';
@@ -7,11 +8,25 @@ import path from 'path';
 
 const configuredDatabaseUrl = process.env.DATABASE_URL || '';
 const defaultProvider = process.env.VERCEL
-  ? 'turso'
+  ? 'supabase'
   : configuredDatabaseUrl.startsWith('mysql:')
     ? 'mysql'
     : 'sqlite';
 const provider = (process.env.DB_PROVIDER || defaultProvider).toLowerCase().trim();
+
+function supabaseRuntimeUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    const pooled = url.port === '6543' || url.hostname.includes('pooler');
+    if (pooled && !url.searchParams.has('pgbouncer')) url.searchParams.set('pgbouncer', 'true');
+    if (process.env.VERCEL && !url.searchParams.has('connection_limit')) url.searchParams.set('connection_limit', '1');
+    return url.toString();
+  } catch {
+    if (!process.env.VERCEL) return rawUrl;
+    const joiner = rawUrl.includes('?') ? '&' : '?';
+    return `${rawUrl}${joiner}connection_limit=1`;
+  }
+}
 
 let client: any;
 
@@ -30,6 +45,21 @@ if (provider === 'turso') {
   const adapter = createTursoSyncPrismaAdapter();
   client = new SQLitePrismaClient({ adapter });
   console.log('[Database Engine] Active provider: TURSO SYNC (local-first)');
+} else if (provider === 'supabase' || provider === 'postgres') {
+  const rawUrl = process.env.SUPABASE_DATABASE_URL?.trim() || '';
+  if (!rawUrl) {
+    throw new Error('SUPABASE_DATABASE_URL is required when DB_PROVIDER=supabase. Use the Supabase pooled connection string (port 6543).');
+  }
+  if (!process.env.SUPABASE_DIRECT_URL?.trim()) {
+    throw new Error('SUPABASE_DIRECT_URL is required when DB_PROVIDER=supabase. Use the Supabase direct connection string (port 5432).');
+  }
+
+  client = new PostgresPrismaClient({
+    datasources: {
+      db: { url: supabaseRuntimeUrl(rawUrl) },
+    },
+  });
+  console.log('[Database Engine] Active provider: SUPABASE (PostgreSQL)');
 } else if (provider === 'sqlite') {
   // Always resolve to absolute path so it works reliably from any current working directory
   const defaultDbFile = path.resolve(__dirname, '../prisma/pos_local.db').replace(/\\/g, '/');
@@ -61,5 +91,7 @@ if (provider === 'turso') {
 
 // Export typed as MySQLPrismaClient so existing TypeScript definitions in all routes match seamlessly
 const prisma = client as MySQLPrismaClient;
+
+export const databaseProvider = provider;
 
 export default prisma;

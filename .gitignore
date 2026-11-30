@@ -1,6 +1,7 @@
 node_modules
 dist
 /server/generated-prisma/
+/server/generated-prisma-postgres/
 .env
 *.log
 dev.db-journal

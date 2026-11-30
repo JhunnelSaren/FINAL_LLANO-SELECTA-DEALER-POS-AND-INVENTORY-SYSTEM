@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.DB_PROVIDER = 'sqlite';
+});
+
 import request from 'supertest';
 import app from './index.js';
 import db from './db.js';

@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "node scripts/ensure-mysql-client.cjs && tsc",
+    "build": "node scripts/ensure-prisma-clients.cjs && tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
@@ -16,6 +16,9 @@
     "prisma:generate:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma",
     "db:push:sqlite": "prisma db push --schema prisma/schema.sqlite.prisma",
     "db:init:turso": "node scripts/init-turso.cjs",
+    "prisma:generate:postgres": "prisma generate --schema prisma/schema.postgres.prisma",
+    "db:push:supabase": "prisma db push --schema prisma/schema.postgres.prisma",
+    "db:copy:laragon-to-supabase": "prisma db push --schema prisma/schema.postgres.prisma && tsx prisma/sync-mysql-to-supabase.ts",
     "db:sync:sqlite": "tsx prisma/migrate-data-to-sqlite.ts"
   },
   "dependencies": {

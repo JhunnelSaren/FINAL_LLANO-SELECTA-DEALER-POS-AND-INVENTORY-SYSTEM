@@ -1,6 +1,6 @@
 ﻿import { Router, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import prisma from '../db.js';
+import prisma, { databaseProvider } from '../db.js';
 import { authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { upload } from '../upload.js';
 import * as xlsx from 'xlsx';
@@ -205,15 +205,19 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Respo
       const prefix = `BK-${year}-`;
       const lockName = `booking_lock_${prefix}`;
       let hasLock = false;
-      try {
-        const [lock] = await tx.$queryRaw<Array<{ locked: number | null }>>`
-          SELECT GET_LOCK(${lockName}, 5) AS locked
-        `;
-        if (Number(lock?.locked) === 1) {
-          hasLock = true;
+      if (databaseProvider === 'mysql') {
+        try {
+          const [lock] = await tx.$queryRaw<Array<{ locked: number | null }>>`
+            SELECT GET_LOCK(${lockName}, 5) AS locked
+          `;
+          if (Number(lock?.locked) === 1) {
+            hasLock = true;
+          }
+        } catch {
+          // Ignore lock fallback failure on non-MySQL engines
         }
-      } catch {
-        // In SQLite / libSQL, transactions are already file-level serialized
+      } else if (databaseProvider === 'supabase' || databaseProvider === 'postgres') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockName}))`;
       }
 
       try {
