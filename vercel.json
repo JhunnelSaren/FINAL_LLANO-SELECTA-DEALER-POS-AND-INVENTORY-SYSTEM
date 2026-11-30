@@ -7,7 +7,18 @@
   "framework": "vite",
   "functions": {
     "api/index.js": {
-      "includeFiles": ["server/uploads/login-bg-modern.jpg", "server/uploads/sample_freezer_barcode.png", "server/generated-prisma-postgres/**", "server/generated-prisma/**", "server/generated-prisma-sqlite/**"],
+      "includeFiles": [
+        "server/uploads/login-bg-modern.jpg",
+        "server/uploads/sample_freezer_barcode.png",
+        "server/uploads/sample_supplier_receipt.png",
+        "server/uploads/receiptPhoto-1794499853530-412456329.jpg",
+        "server/uploads/file-1794500633436-488215138.png",
+        "server/uploads/file-1794500655500-70282110.png",
+        "server/uploads/file-1794500671746-528052797.png",
+        "server/generated-prisma-postgres/**",
+        "server/generated-prisma/**",
+        "server/generated-prisma-sqlite/**"
+      ],
       "regions": ["sin1"],
       "maxDuration": 30
     }
