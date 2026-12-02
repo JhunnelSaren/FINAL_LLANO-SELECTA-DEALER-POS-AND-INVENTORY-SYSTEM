@@ -10,6 +10,17 @@ export interface User {
   lastLogin?: string | null;
 }
 
+export interface ProductCategory {
+  id: string;
+  name: string;
+}
+
+export interface ProductFlavor {
+  id: string;
+  name: string;
+  category: string;
+}
+
 export interface Product {
   id: string;
   sku: string;

@@ -28,7 +28,8 @@ export async function storeUploadedFile(file: Express.Multer.File): Promise<stri
   if (!isVercel) return `/uploads/${file.filename}`;
 
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    throw new Error('File uploads on Vercel require a configured Vercel Blob store.');
+    const mime = file.mimetype || 'application/octet-stream';
+    return `data:${mime};base64,${file.buffer.toString('base64')}`;
   }
 
   const extension = path.extname(file.originalname).toLowerCase();
@@ -52,14 +53,13 @@ export const upload = multer({
       ['.xls', ['application/vnd.ms-excel', 'application/octet-stream']],
       ['.xlsx', ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream']],
     ]);
-    const imageDocumentTypes = new Map([
-      ['.jpg', ['image/jpeg']], ['.jpeg', ['image/jpeg']], ['.png', ['image/png']],
-      ['.webp', ['image/webp']], ['.pdf', ['application/pdf']],
-    ]);
+    const allowedImageExts = new Set(['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.gif', '.bmp', '.heic', '.heif']);
     const validImport = file.fieldname === 'file' && importTypes.get(ext)?.includes(file.mimetype);
-    const validDocument = imageDocumentTypes.get(ext)?.includes(file.mimetype);
-    if (validImport || validDocument) return cb(null, true);
-    cb(new Error('Only images (JPEG, PNG, WebP) and PDF documents are allowed.'));
+    const validImage = (file.mimetype.startsWith('image/') && (!ext || allowedImageExts.has(ext)))
+      || (allowedImageExts.has(ext) && file.mimetype === 'application/octet-stream');
+    const validPdf = ext === '.pdf' && file.mimetype === 'application/pdf';
+    if (validImport || validImage || validPdf) return cb(null, true);
+    cb(new Error('Only images (JPEG, PNG, WebP, HEIC) and PDF documents are allowed.'));
   },
 });
 

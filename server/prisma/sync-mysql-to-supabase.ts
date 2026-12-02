@@ -6,6 +6,7 @@ import { PrismaClient as PostgresClient } from '../generated-prisma-postgres/ind
 
 const insertOrder = [
   'user',
+  'productCategory',
   'product',
   'customer',
   'freezer',
@@ -17,6 +18,7 @@ const insertOrder = [
   'bodegaOrderItem',
   'stockReceiving',
   'stockReceivingItem',
+  'stockReceivingPhoto',
   'deliveryRun',
   'deliveryStop',
   'deliveryItem',

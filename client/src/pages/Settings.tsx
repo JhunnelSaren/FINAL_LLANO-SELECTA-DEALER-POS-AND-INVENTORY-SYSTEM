@@ -12,6 +12,7 @@ import {
   Package,
   Image as ImageIcon,
   Upload,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/Toast';
@@ -127,6 +128,11 @@ export default function Settings() {
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [flavors, setFlavors] = useState<{ id: string; name: string; category: string }[]>([]);
+  const [loadingFlavors, setLoadingFlavors] = useState(false);
+  const [showFlavorModal, setShowFlavorModal] = useState(false);
+  const [flavorForm, setFlavorForm] = useState({ name: '', category: '' });
+  const [savingFlavor, setSavingFlavor] = useState(false);
   const [productForm, setProductForm] = useState({
     name: '',
     sku: '',
@@ -185,18 +191,37 @@ export default function Settings() {
     }
   }, [showToast]);
 
-  // Load Products
+  // Load Products & Categories
   const loadProducts = useCallback(async () => {
     setLoadingProducts(true);
     try {
-      const data = await apiRequest<any>('/products');
+      const [data, cats] = await Promise.all([
+        apiRequest<any>('/products'),
+        apiRequest<string[]>('/products/categories').catch(() => [] as string[]),
+      ]);
       setProducts(Array.isArray(data) ? data : data.products || []);
+      if (Array.isArray(cats) && cats.length > 0) {
+        setCustomCategories(prev => [...new Set([...prev, ...cats])]);
+      }
     } catch (err: any) {
       showToast(err.message || 'Failed to load products', 'error');
     } finally {
       setLoadingProducts(false);
     }
   }, [showToast]);
+
+  // Load Flavors
+  const loadFlavors = useCallback(async () => {
+    setLoadingFlavors(true);
+    try {
+      const data = await apiRequest<{ id: string; name: string; category: string }[]>('/products/flavors');
+      setFlavors(Array.isArray(data) ? data : []);
+    } catch {
+      // Non-critical — flavors are optional enhancement
+    } finally {
+      setLoadingFlavors(false);
+    }
+  }, []);
 
   // Load Staff
   const loadStaff = useCallback(async () => {
@@ -231,12 +256,13 @@ export default function Settings() {
       loadLoginPage();
     } else if (activeSection === 'products') {
       loadProducts();
+      loadFlavors();
     } else if (activeSection === 'staff') {
       loadStaff();
     } else if (activeSection === 'audit') {
       loadAuditLogs();
     }
-  }, [activeSection, loadSettings, loadLoginPage, loadProducts, loadStaff, loadAuditLogs]);
+  }, [activeSection, loadSettings, loadLoginPage, loadProducts, loadFlavors, loadStaff, loadAuditLogs]);
 
   // Save Settings handler
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -345,7 +371,9 @@ export default function Settings() {
       setCustomCategories(prev => [...new Set([...prev, resolvedCategory])]);
       setShowProductModal(false);
       setEditingProduct(null);
-      loadProducts();
+      await loadProducts();
+      await loadFlavors();
+      window.dispatchEvent(new Event('llano:catalog-updated'));
     } catch (err: any) {
       showToast(err.message || 'Failed to save product', 'error');
     }
@@ -891,6 +919,17 @@ export default function Settings() {
                     <button
                       type="button"
                       onClick={() => {
+                        setFlavorForm({ name: '', category: allProductCategories[0] || '' });
+                        setShowFlavorModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 transition"
+                    >
+                      <Package className="w-4 h-4 text-purple-600" />
+                      Manage Flavors
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setNewCategoryName('');
                         setShowCategoryModal(true);
                       }}
@@ -1189,34 +1228,44 @@ export default function Settings() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 className="text-lg font-bold text-slate-800">Add Product Category</h3>
             <p className="text-xs text-slate-500">
-              Create a new category so you can assign new products to it for Booking and Stock Receiving choices.
+              Save a new category to the catalog database for Booking and Stock Receiving choices.
             </p>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const cleaned = newCategoryName.trim().toUpperCase();
                 if (!cleaned) {
                   showToast('Enter a category name', 'error');
                   return;
                 }
-                setCustomCategories((prev) => [...new Set([...prev, cleaned])]);
-                setShowCategoryModal(false);
-                setProductCategoryFilter(cleaned);
-                setEditingProduct(null);
-                setProductForm({
-                  name: '',
-                  sku: '',
-                  category: cleaned,
-                  newCategory: '',
-                  flavor: '__new__',
-                  newFlavor: '',
-                  dealerPrice: 0,
-                  sellingPrice: 0,
-                  srp: 0,
-                  unit: 'Pieces',
-                });
-                setShowProductModal(true);
-                showToast(`Category "${cleaned}" ready — add your product below.`, 'success');
+                try {
+                  const res = await apiRequest<{ category: string; categories: string[] }>('/products/categories', {
+                    method: 'POST',
+                    body: JSON.stringify({ name: cleaned }),
+                  });
+                  const savedCat = res.category || cleaned;
+                  setCustomCategories((prev) => [...new Set([...prev, ...(res.categories || []), savedCat])]);
+                  setShowCategoryModal(false);
+                  setProductCategoryFilter(savedCat);
+                  setEditingProduct(null);
+                  setProductForm({
+                    name: '',
+                    sku: '',
+                    category: savedCat,
+                    newCategory: '',
+                    flavor: '__new__',
+                    newFlavor: '',
+                    dealerPrice: 0,
+                    sellingPrice: 0,
+                    srp: 0,
+                    unit: 'Pieces',
+                  });
+                  setShowProductModal(true);
+                  window.dispatchEvent(new Event('llano:catalog-updated'));
+                  showToast(`Category "${savedCat}" saved — add a product below.`, 'success');
+                } catch (err: any) {
+                  showToast(err.message || 'Failed to save category', 'error');
+                }
               }}
               className="space-y-4"
             >
@@ -1232,7 +1281,7 @@ export default function Settings() {
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
               </div>
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowCategoryModal(false)}
@@ -1241,10 +1290,37 @@ export default function Settings() {
                   Cancel
                 </button>
                 <button
+                  type="button"
+                  onClick={async () => {
+                    const cleaned = newCategoryName.trim().toUpperCase();
+                    if (!cleaned) {
+                      showToast('Enter a category name', 'error');
+                      return;
+                    }
+                    try {
+                      const res = await apiRequest<{ category: string; categories: string[] }>('/products/categories', {
+                        method: 'POST',
+                        body: JSON.stringify({ name: cleaned }),
+                      });
+                      const savedCat = res.category || cleaned;
+                      setCustomCategories((prev) => [...new Set([...prev, ...(res.categories || []), savedCat])]);
+                      setShowCategoryModal(false);
+                      setProductCategoryFilter(savedCat);
+                      window.dispatchEvent(new Event('llano:catalog-updated'));
+                      showToast(`Category "${savedCat}" saved to catalog.`, 'success');
+                    } catch (err: any) {
+                      showToast(err.message || 'Failed to save category', 'error');
+                    }
+                  }}
+                  className="px-4 py-2 border border-rose-200 bg-rose-50 text-rose-700 rounded-xl text-sm font-semibold hover:bg-rose-100"
+                >
+                  Save Category Only
+                </button>
+                <button
                   type="submit"
                   className="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700"
                 >
-                  Continue &amp; Add Product
+                  Save &amp; Add Product
                 </button>
               </div>
             </form>
@@ -1253,7 +1329,17 @@ export default function Settings() {
       )}
 
       {/* Product Modal */}
-      {showProductModal && (
+      {showProductModal && (() => {
+        const categoryFlavors = [...new Set(
+          products
+            .filter(p => p.category === productForm.category)
+            .map(p => p.flavor?.trim() || p.name)
+            .filter(Boolean)
+            .concat(flavors.filter(f => f.category === productForm.category).map(f => f.name))
+            .concat(editingProduct?.flavor && !products.some(p => p.category === productForm.category && p.flavor === editingProduct.flavor) ? [editingProduct.flavor] : []),
+        )];
+        const showFlavorDropdown = productForm.category !== '__new__' && categoryFlavors.length > 0;
+        return (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
             <h3 className="text-lg font-bold text-slate-800">
@@ -1267,17 +1353,18 @@ export default function Settings() {
                   required
                   value={productForm.name}
                   onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                  placeholder="e.g. Selecta Cornetto Choco Mint"
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">SKU / Code *</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">SKU / Code</label>
                   <input
                     type="text"
-                    required
                     value={productForm.sku}
                     onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
+                    placeholder="Auto-generated if blank"
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 </div>
@@ -1285,7 +1372,17 @@ export default function Settings() {
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
                   <select
                     value={productForm.category}
-                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value, newCategory: '', flavor: e.target.value === '__new__' ? '__new__' : '', newFlavor: '' })}
+                    onChange={(e) => {
+                      const nextCat = e.target.value;
+                      const hasFlavors = nextCat !== '__new__' && products.some(p => p.category === nextCat);
+                      setProductForm({
+                        ...productForm,
+                        category: nextCat,
+                        newCategory: '',
+                        flavor: hasFlavors ? '' : '__new__',
+                        newFlavor: '',
+                      });
+                    }}
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   >
                     {allProductCategories.map(category => (
@@ -1310,24 +1407,36 @@ export default function Settings() {
               )}
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Flavor / Variant</label>
-                <select
-                  value={productForm.flavor}
-                  onChange={(e) => setProductForm({ ...productForm, flavor: e.target.value, newFlavor: '' })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                >
-                  <option value="">Select flavor / variant</option>
-                  {[...new Set(products.filter(p => p.category === productForm.category).map(p => p.flavor?.trim() || p.name).filter(Boolean).concat(editingProduct?.flavor && !products.some(p => p.category === productForm.category && p.flavor === editingProduct.flavor) ? [editingProduct.flavor] : []))].map(flavor => (
-                    <option key={flavor} value={flavor}>{flavor}</option>
-                  ))}
-                  <option value="__new__">Add a new flavor / variant…</option>
-                </select>
-                {productForm.flavor === '__new__' && (
+                {showFlavorDropdown ? (
+                  <>
+                    <select
+                      value={productForm.flavor}
+                      onChange={(e) => setProductForm({ ...productForm, flavor: e.target.value, newFlavor: '' })}
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    >
+                      <option value="">Select flavor / variant</option>
+                      {categoryFlavors.map(flavor => (
+                        <option key={flavor} value={flavor}>{flavor}</option>
+                      ))}
+                      <option value="__new__">+ Add a new flavor / variant…</option>
+                    </select>
+                    {productForm.flavor === '__new__' && (
+                      <input
+                        type="text"
+                        value={productForm.newFlavor}
+                        onChange={(e) => setProductForm({ ...productForm, newFlavor: e.target.value })}
+                        placeholder="Enter the new flavor / variant"
+                        className="mt-2 w-full border rounded-lg px-3 py-2 text-sm"
+                      />
+                    )}
+                  </>
+                ) : (
                   <input
                     type="text"
-                    value={productForm.newFlavor}
-                    onChange={(e) => setProductForm({ ...productForm, newFlavor: e.target.value })}
-                    placeholder="Enter the new flavor / variant"
-                    className="mt-2 w-full border rounded-lg px-3 py-2 text-sm"
+                    value={productForm.flavor === '__new__' ? productForm.newFlavor : productForm.flavor}
+                    onChange={(e) => setProductForm({ ...productForm, flavor: '__new__', newFlavor: e.target.value })}
+                    placeholder="Enter flavor / variant (e.g. Choco Mint)"
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 )}
               </div>
@@ -1369,6 +1478,127 @@ export default function Settings() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+        );
+      })()}
+
+      {/* Flavor Management Modal */}
+      {showFlavorModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-800">Manage Flavors / Variants</h3>
+              <button type="button" onClick={() => setShowFlavorModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Add reusable flavors per category. These appear in the flavor dropdown when adding products, receiving stock, or booking.
+            </p>
+
+            {/* Add new flavor form */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!flavorForm.name.trim() || !flavorForm.category.trim()) {
+                  showToast('Enter a flavor name and select a category', 'error');
+                  return;
+                }
+                setSavingFlavor(true);
+                try {
+                  await apiRequest('/products/flavors', {
+                    method: 'POST',
+                    body: JSON.stringify({ name: flavorForm.name.trim(), category: flavorForm.category.trim() }),
+                  });
+                  showToast(`Flavor "${flavorForm.name.trim()}" added`, 'success');
+                  setFlavorForm({ name: '', category: flavorForm.category });
+                  await loadFlavors();
+                  window.dispatchEvent(new Event('llano:catalog-updated'));
+                } catch (err: any) {
+                  showToast(err.message || 'Failed to add flavor', 'error');
+                } finally {
+                  setSavingFlavor(false);
+                }
+              }}
+              className="flex flex-col sm:flex-row gap-2 items-end"
+            >
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Flavor Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={flavorForm.name}
+                  onChange={(e) => setFlavorForm({ ...flavorForm, name: e.target.value })}
+                  placeholder="e.g. Choco Mint"
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:w-48">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
+                <select
+                  value={flavorForm.category}
+                  onChange={(e) => setFlavorForm({ ...flavorForm, category: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">Select category</option>
+                  {allProductCategories.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={savingFlavor}
+                className="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700 disabled:opacity-50 whitespace-nowrap"
+              >
+                {savingFlavor ? 'Adding...' : '+ Add Flavor'}
+              </button>
+            </form>
+
+            {/* Flavors list */}
+            <div className="border-t pt-3">
+              <h4 className="text-sm font-semibold text-slate-700 mb-2">
+                Existing Flavors ({flavors.length})
+              </h4>
+              {loadingFlavors ? (
+                <p className="text-xs text-slate-400 py-4 text-center">Loading flavors...</p>
+              ) : flavors.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">No standalone flavors yet. Add one above.</p>
+              ) : (
+                <div className="max-h-64 overflow-y-auto space-y-1">
+                  {flavors.map(flavor => (
+                    <div
+                      key={flavor.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-100"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-800">{flavor.name}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-medium">
+                          {flavor.category}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/products/flavors/${flavor.id}`, { method: 'DELETE' });
+                            showToast(`Flavor "${flavor.name}" removed`, 'success');
+                            await loadFlavors();
+                            window.dispatchEvent(new Event('llano:catalog-updated'));
+                          } catch (err: any) {
+                            showToast(err.message || 'Failed to remove flavor', 'error');
+                          }
+                        }}
+                        className="text-rose-500 hover:text-rose-700 text-xs"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

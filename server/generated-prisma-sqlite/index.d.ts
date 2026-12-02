@@ -19,6 +19,16 @@ export type PrismaPromise<T> = $Public.PrismaPromise<T>
  */
 export type User = $Result.DefaultSelection<Prisma.$UserPayload>
 /**
+ * Model ProductCategory
+ * 
+ */
+export type ProductCategory = $Result.DefaultSelection<Prisma.$ProductCategoryPayload>
+/**
+ * Model ProductFlavor
+ * 
+ */
+export type ProductFlavor = $Result.DefaultSelection<Prisma.$ProductFlavorPayload>
+/**
  * Model Product
  * 
  */
@@ -68,6 +78,11 @@ export type BodegaOrderItem = $Result.DefaultSelection<Prisma.$BodegaOrderItemPa
  * 
  */
 export type StockReceiving = $Result.DefaultSelection<Prisma.$StockReceivingPayload>
+/**
+ * Model StockReceivingPhoto
+ * 
+ */
+export type StockReceivingPhoto = $Result.DefaultSelection<Prisma.$StockReceivingPhotoPayload>
 /**
  * Model StockReceivingItem
  * 
@@ -278,6 +293,26 @@ export class PrismaClient<
   get user(): Prisma.UserDelegate<ExtArgs>;
 
   /**
+   * `prisma.productCategory`: Exposes CRUD operations for the **ProductCategory** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ProductCategories
+    * const productCategories = await prisma.productCategory.findMany()
+    * ```
+    */
+  get productCategory(): Prisma.ProductCategoryDelegate<ExtArgs>;
+
+  /**
+   * `prisma.productFlavor`: Exposes CRUD operations for the **ProductFlavor** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ProductFlavors
+    * const productFlavors = await prisma.productFlavor.findMany()
+    * ```
+    */
+  get productFlavor(): Prisma.ProductFlavorDelegate<ExtArgs>;
+
+  /**
    * `prisma.product`: Exposes CRUD operations for the **Product** model.
     * Example usage:
     * ```ts
@@ -376,6 +411,16 @@ export class PrismaClient<
     * ```
     */
   get stockReceiving(): Prisma.StockReceivingDelegate<ExtArgs>;
+
+  /**
+   * `prisma.stockReceivingPhoto`: Exposes CRUD operations for the **StockReceivingPhoto** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more StockReceivingPhotos
+    * const stockReceivingPhotos = await prisma.stockReceivingPhoto.findMany()
+    * ```
+    */
+  get stockReceivingPhoto(): Prisma.StockReceivingPhotoDelegate<ExtArgs>;
 
   /**
    * `prisma.stockReceivingItem`: Exposes CRUD operations for the **StockReceivingItem** model.
@@ -968,6 +1013,8 @@ export namespace Prisma {
 
   export const ModelName: {
     User: 'User',
+    ProductCategory: 'ProductCategory',
+    ProductFlavor: 'ProductFlavor',
     Product: 'Product',
     Customer: 'Customer',
     Freezer: 'Freezer',
@@ -978,6 +1025,7 @@ export namespace Prisma {
     BodegaOrder: 'BodegaOrder',
     BodegaOrderItem: 'BodegaOrderItem',
     StockReceiving: 'StockReceiving',
+    StockReceivingPhoto: 'StockReceivingPhoto',
     StockReceivingItem: 'StockReceivingItem',
     DeliveryRun: 'DeliveryRun',
     DeliveryStop: 'DeliveryStop',
@@ -1008,7 +1056,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "user" | "product" | "customer" | "freezer" | "freezerTransaction" | "freezerVerification" | "booking" | "bookingItem" | "bodegaOrder" | "bodegaOrderItem" | "stockReceiving" | "stockReceivingItem" | "deliveryRun" | "deliveryStop" | "deliveryItem" | "customerInvoice" | "paymentTransaction" | "routeReconciliation" | "userNotificationState" | "inventoryLedger" | "boDiscrepancy" | "selectaPosQuota" | "selectaPosQuotaEntry" | "auditLog" | "systemSetting" | "stockAdjustmentRequest"
+      modelProps: "user" | "productCategory" | "productFlavor" | "product" | "customer" | "freezer" | "freezerTransaction" | "freezerVerification" | "booking" | "bookingItem" | "bodegaOrder" | "bodegaOrderItem" | "stockReceiving" | "stockReceivingPhoto" | "stockReceivingItem" | "deliveryRun" | "deliveryStop" | "deliveryItem" | "customerInvoice" | "paymentTransaction" | "routeReconciliation" | "userNotificationState" | "inventoryLedger" | "boDiscrepancy" | "selectaPosQuota" | "selectaPosQuotaEntry" | "auditLog" | "systemSetting" | "stockAdjustmentRequest"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -1079,6 +1127,146 @@ export namespace Prisma {
           count: {
             args: Prisma.UserCountArgs<ExtArgs>
             result: $Utils.Optional<UserCountAggregateOutputType> | number
+          }
+        }
+      }
+      ProductCategory: {
+        payload: Prisma.$ProductCategoryPayload<ExtArgs>
+        fields: Prisma.ProductCategoryFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ProductCategoryFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ProductCategoryFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          findFirst: {
+            args: Prisma.ProductCategoryFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ProductCategoryFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          findMany: {
+            args: Prisma.ProductCategoryFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>[]
+          }
+          create: {
+            args: Prisma.ProductCategoryCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          createMany: {
+            args: Prisma.ProductCategoryCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ProductCategoryCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>[]
+          }
+          delete: {
+            args: Prisma.ProductCategoryDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          update: {
+            args: Prisma.ProductCategoryUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          deleteMany: {
+            args: Prisma.ProductCategoryDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ProductCategoryUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ProductCategoryUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductCategoryPayload>
+          }
+          aggregate: {
+            args: Prisma.ProductCategoryAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateProductCategory>
+          }
+          groupBy: {
+            args: Prisma.ProductCategoryGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ProductCategoryGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ProductCategoryCountArgs<ExtArgs>
+            result: $Utils.Optional<ProductCategoryCountAggregateOutputType> | number
+          }
+        }
+      }
+      ProductFlavor: {
+        payload: Prisma.$ProductFlavorPayload<ExtArgs>
+        fields: Prisma.ProductFlavorFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ProductFlavorFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ProductFlavorFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          findFirst: {
+            args: Prisma.ProductFlavorFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ProductFlavorFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          findMany: {
+            args: Prisma.ProductFlavorFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>[]
+          }
+          create: {
+            args: Prisma.ProductFlavorCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          createMany: {
+            args: Prisma.ProductFlavorCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ProductFlavorCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>[]
+          }
+          delete: {
+            args: Prisma.ProductFlavorDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          update: {
+            args: Prisma.ProductFlavorUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          deleteMany: {
+            args: Prisma.ProductFlavorDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ProductFlavorUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ProductFlavorUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductFlavorPayload>
+          }
+          aggregate: {
+            args: Prisma.ProductFlavorAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateProductFlavor>
+          }
+          groupBy: {
+            args: Prisma.ProductFlavorGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ProductFlavorGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ProductFlavorCountArgs<ExtArgs>
+            result: $Utils.Optional<ProductFlavorCountAggregateOutputType> | number
           }
         }
       }
@@ -1779,6 +1967,76 @@ export namespace Prisma {
           count: {
             args: Prisma.StockReceivingCountArgs<ExtArgs>
             result: $Utils.Optional<StockReceivingCountAggregateOutputType> | number
+          }
+        }
+      }
+      StockReceivingPhoto: {
+        payload: Prisma.$StockReceivingPhotoPayload<ExtArgs>
+        fields: Prisma.StockReceivingPhotoFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.StockReceivingPhotoFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.StockReceivingPhotoFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          findFirst: {
+            args: Prisma.StockReceivingPhotoFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.StockReceivingPhotoFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          findMany: {
+            args: Prisma.StockReceivingPhotoFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>[]
+          }
+          create: {
+            args: Prisma.StockReceivingPhotoCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          createMany: {
+            args: Prisma.StockReceivingPhotoCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.StockReceivingPhotoCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>[]
+          }
+          delete: {
+            args: Prisma.StockReceivingPhotoDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          update: {
+            args: Prisma.StockReceivingPhotoUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          deleteMany: {
+            args: Prisma.StockReceivingPhotoDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.StockReceivingPhotoUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.StockReceivingPhotoUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StockReceivingPhotoPayload>
+          }
+          aggregate: {
+            args: Prisma.StockReceivingPhotoAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateStockReceivingPhoto>
+          }
+          groupBy: {
+            args: Prisma.StockReceivingPhotoGroupByArgs<ExtArgs>
+            result: $Utils.Optional<StockReceivingPhotoGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.StockReceivingPhotoCountArgs<ExtArgs>
+            result: $Utils.Optional<StockReceivingPhotoCountAggregateOutputType> | number
           }
         }
       }
@@ -3149,10 +3407,12 @@ export namespace Prisma {
 
   export type StockReceivingCountOutputType = {
     items: number
+    photos: number
   }
 
   export type StockReceivingCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     items?: boolean | StockReceivingCountOutputTypeCountItemsArgs
+    photos?: boolean | StockReceivingCountOutputTypeCountPhotosArgs
   }
 
   // Custom InputTypes
@@ -3171,6 +3431,13 @@ export namespace Prisma {
    */
   export type StockReceivingCountOutputTypeCountItemsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: StockReceivingItemWhereInput
+  }
+
+  /**
+   * StockReceivingCountOutputType without action
+   */
+  export type StockReceivingCountOutputTypeCountPhotosArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: StockReceivingPhotoWhereInput
   }
 
 
@@ -4295,6 +4562,1746 @@ export namespace Prisma {
      * Select specific fields to fetch from the User
      */
     select?: UserSelect<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ProductCategory
+   */
+
+  export type AggregateProductCategory = {
+    _count: ProductCategoryCountAggregateOutputType | null
+    _min: ProductCategoryMinAggregateOutputType | null
+    _max: ProductCategoryMaxAggregateOutputType | null
+  }
+
+  export type ProductCategoryMinAggregateOutputType = {
+    id: string | null
+    name: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductCategoryMaxAggregateOutputType = {
+    id: string | null
+    name: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductCategoryCountAggregateOutputType = {
+    id: number
+    name: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ProductCategoryMinAggregateInputType = {
+    id?: true
+    name?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductCategoryMaxAggregateInputType = {
+    id?: true
+    name?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductCategoryCountAggregateInputType = {
+    id?: true
+    name?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ProductCategoryAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductCategory to aggregate.
+     */
+    where?: ProductCategoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductCategories to fetch.
+     */
+    orderBy?: ProductCategoryOrderByWithRelationInput | ProductCategoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ProductCategoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductCategories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductCategories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ProductCategories
+    **/
+    _count?: true | ProductCategoryCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ProductCategoryMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ProductCategoryMaxAggregateInputType
+  }
+
+  export type GetProductCategoryAggregateType<T extends ProductCategoryAggregateArgs> = {
+        [P in keyof T & keyof AggregateProductCategory]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateProductCategory[P]>
+      : GetScalarType<T[P], AggregateProductCategory[P]>
+  }
+
+
+
+
+  export type ProductCategoryGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProductCategoryWhereInput
+    orderBy?: ProductCategoryOrderByWithAggregationInput | ProductCategoryOrderByWithAggregationInput[]
+    by: ProductCategoryScalarFieldEnum[] | ProductCategoryScalarFieldEnum
+    having?: ProductCategoryScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ProductCategoryCountAggregateInputType | true
+    _min?: ProductCategoryMinAggregateInputType
+    _max?: ProductCategoryMaxAggregateInputType
+  }
+
+  export type ProductCategoryGroupByOutputType = {
+    id: string
+    name: string
+    createdAt: Date
+    updatedAt: Date
+    _count: ProductCategoryCountAggregateOutputType | null
+    _min: ProductCategoryMinAggregateOutputType | null
+    _max: ProductCategoryMaxAggregateOutputType | null
+  }
+
+  type GetProductCategoryGroupByPayload<T extends ProductCategoryGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ProductCategoryGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ProductCategoryGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ProductCategoryGroupByOutputType[P]>
+            : GetScalarType<T[P], ProductCategoryGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ProductCategorySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["productCategory"]>
+
+  export type ProductCategorySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["productCategory"]>
+
+  export type ProductCategorySelectScalar = {
+    id?: boolean
+    name?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $ProductCategoryPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ProductCategory"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      name: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["productCategory"]>
+    composites: {}
+  }
+
+  type ProductCategoryGetPayload<S extends boolean | null | undefined | ProductCategoryDefaultArgs> = $Result.GetResult<Prisma.$ProductCategoryPayload, S>
+
+  type ProductCategoryCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ProductCategoryFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ProductCategoryCountAggregateInputType | true
+    }
+
+  export interface ProductCategoryDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ProductCategory'], meta: { name: 'ProductCategory' } }
+    /**
+     * Find zero or one ProductCategory that matches the filter.
+     * @param {ProductCategoryFindUniqueArgs} args - Arguments to find a ProductCategory
+     * @example
+     * // Get one ProductCategory
+     * const productCategory = await prisma.productCategory.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ProductCategoryFindUniqueArgs>(args: SelectSubset<T, ProductCategoryFindUniqueArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one ProductCategory that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ProductCategoryFindUniqueOrThrowArgs} args - Arguments to find a ProductCategory
+     * @example
+     * // Get one ProductCategory
+     * const productCategory = await prisma.productCategory.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ProductCategoryFindUniqueOrThrowArgs>(args: SelectSubset<T, ProductCategoryFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first ProductCategory that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryFindFirstArgs} args - Arguments to find a ProductCategory
+     * @example
+     * // Get one ProductCategory
+     * const productCategory = await prisma.productCategory.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ProductCategoryFindFirstArgs>(args?: SelectSubset<T, ProductCategoryFindFirstArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first ProductCategory that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryFindFirstOrThrowArgs} args - Arguments to find a ProductCategory
+     * @example
+     * // Get one ProductCategory
+     * const productCategory = await prisma.productCategory.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ProductCategoryFindFirstOrThrowArgs>(args?: SelectSubset<T, ProductCategoryFindFirstOrThrowArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more ProductCategories that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ProductCategories
+     * const productCategories = await prisma.productCategory.findMany()
+     * 
+     * // Get first 10 ProductCategories
+     * const productCategories = await prisma.productCategory.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const productCategoryWithIdOnly = await prisma.productCategory.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ProductCategoryFindManyArgs>(args?: SelectSubset<T, ProductCategoryFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a ProductCategory.
+     * @param {ProductCategoryCreateArgs} args - Arguments to create a ProductCategory.
+     * @example
+     * // Create one ProductCategory
+     * const ProductCategory = await prisma.productCategory.create({
+     *   data: {
+     *     // ... data to create a ProductCategory
+     *   }
+     * })
+     * 
+     */
+    create<T extends ProductCategoryCreateArgs>(args: SelectSubset<T, ProductCategoryCreateArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many ProductCategories.
+     * @param {ProductCategoryCreateManyArgs} args - Arguments to create many ProductCategories.
+     * @example
+     * // Create many ProductCategories
+     * const productCategory = await prisma.productCategory.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ProductCategoryCreateManyArgs>(args?: SelectSubset<T, ProductCategoryCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ProductCategories and returns the data saved in the database.
+     * @param {ProductCategoryCreateManyAndReturnArgs} args - Arguments to create many ProductCategories.
+     * @example
+     * // Create many ProductCategories
+     * const productCategory = await prisma.productCategory.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ProductCategories and only return the `id`
+     * const productCategoryWithIdOnly = await prisma.productCategory.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ProductCategoryCreateManyAndReturnArgs>(args?: SelectSubset<T, ProductCategoryCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a ProductCategory.
+     * @param {ProductCategoryDeleteArgs} args - Arguments to delete one ProductCategory.
+     * @example
+     * // Delete one ProductCategory
+     * const ProductCategory = await prisma.productCategory.delete({
+     *   where: {
+     *     // ... filter to delete one ProductCategory
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ProductCategoryDeleteArgs>(args: SelectSubset<T, ProductCategoryDeleteArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one ProductCategory.
+     * @param {ProductCategoryUpdateArgs} args - Arguments to update one ProductCategory.
+     * @example
+     * // Update one ProductCategory
+     * const productCategory = await prisma.productCategory.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ProductCategoryUpdateArgs>(args: SelectSubset<T, ProductCategoryUpdateArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more ProductCategories.
+     * @param {ProductCategoryDeleteManyArgs} args - Arguments to filter ProductCategories to delete.
+     * @example
+     * // Delete a few ProductCategories
+     * const { count } = await prisma.productCategory.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ProductCategoryDeleteManyArgs>(args?: SelectSubset<T, ProductCategoryDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ProductCategories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ProductCategories
+     * const productCategory = await prisma.productCategory.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ProductCategoryUpdateManyArgs>(args: SelectSubset<T, ProductCategoryUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one ProductCategory.
+     * @param {ProductCategoryUpsertArgs} args - Arguments to update or create a ProductCategory.
+     * @example
+     * // Update or create a ProductCategory
+     * const productCategory = await prisma.productCategory.upsert({
+     *   create: {
+     *     // ... data to create a ProductCategory
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ProductCategory we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ProductCategoryUpsertArgs>(args: SelectSubset<T, ProductCategoryUpsertArgs<ExtArgs>>): Prisma__ProductCategoryClient<$Result.GetResult<Prisma.$ProductCategoryPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of ProductCategories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryCountArgs} args - Arguments to filter ProductCategories to count.
+     * @example
+     * // Count the number of ProductCategories
+     * const count = await prisma.productCategory.count({
+     *   where: {
+     *     // ... the filter for the ProductCategories we want to count
+     *   }
+     * })
+    **/
+    count<T extends ProductCategoryCountArgs>(
+      args?: Subset<T, ProductCategoryCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ProductCategoryCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ProductCategory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ProductCategoryAggregateArgs>(args: Subset<T, ProductCategoryAggregateArgs>): Prisma.PrismaPromise<GetProductCategoryAggregateType<T>>
+
+    /**
+     * Group by ProductCategory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductCategoryGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ProductCategoryGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ProductCategoryGroupByArgs['orderBy'] }
+        : { orderBy?: ProductCategoryGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ProductCategoryGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetProductCategoryGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ProductCategory model
+   */
+  readonly fields: ProductCategoryFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ProductCategory.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ProductCategoryClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ProductCategory model
+   */ 
+  interface ProductCategoryFieldRefs {
+    readonly id: FieldRef<"ProductCategory", 'String'>
+    readonly name: FieldRef<"ProductCategory", 'String'>
+    readonly createdAt: FieldRef<"ProductCategory", 'DateTime'>
+    readonly updatedAt: FieldRef<"ProductCategory", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ProductCategory findUnique
+   */
+  export type ProductCategoryFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter, which ProductCategory to fetch.
+     */
+    where: ProductCategoryWhereUniqueInput
+  }
+
+  /**
+   * ProductCategory findUniqueOrThrow
+   */
+  export type ProductCategoryFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter, which ProductCategory to fetch.
+     */
+    where: ProductCategoryWhereUniqueInput
+  }
+
+  /**
+   * ProductCategory findFirst
+   */
+  export type ProductCategoryFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter, which ProductCategory to fetch.
+     */
+    where?: ProductCategoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductCategories to fetch.
+     */
+    orderBy?: ProductCategoryOrderByWithRelationInput | ProductCategoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductCategories.
+     */
+    cursor?: ProductCategoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductCategories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductCategories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductCategories.
+     */
+    distinct?: ProductCategoryScalarFieldEnum | ProductCategoryScalarFieldEnum[]
+  }
+
+  /**
+   * ProductCategory findFirstOrThrow
+   */
+  export type ProductCategoryFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter, which ProductCategory to fetch.
+     */
+    where?: ProductCategoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductCategories to fetch.
+     */
+    orderBy?: ProductCategoryOrderByWithRelationInput | ProductCategoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductCategories.
+     */
+    cursor?: ProductCategoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductCategories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductCategories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductCategories.
+     */
+    distinct?: ProductCategoryScalarFieldEnum | ProductCategoryScalarFieldEnum[]
+  }
+
+  /**
+   * ProductCategory findMany
+   */
+  export type ProductCategoryFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter, which ProductCategories to fetch.
+     */
+    where?: ProductCategoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductCategories to fetch.
+     */
+    orderBy?: ProductCategoryOrderByWithRelationInput | ProductCategoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ProductCategories.
+     */
+    cursor?: ProductCategoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductCategories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductCategories.
+     */
+    skip?: number
+    distinct?: ProductCategoryScalarFieldEnum | ProductCategoryScalarFieldEnum[]
+  }
+
+  /**
+   * ProductCategory create
+   */
+  export type ProductCategoryCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * The data needed to create a ProductCategory.
+     */
+    data: XOR<ProductCategoryCreateInput, ProductCategoryUncheckedCreateInput>
+  }
+
+  /**
+   * ProductCategory createMany
+   */
+  export type ProductCategoryCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ProductCategories.
+     */
+    data: ProductCategoryCreateManyInput | ProductCategoryCreateManyInput[]
+  }
+
+  /**
+   * ProductCategory createManyAndReturn
+   */
+  export type ProductCategoryCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many ProductCategories.
+     */
+    data: ProductCategoryCreateManyInput | ProductCategoryCreateManyInput[]
+  }
+
+  /**
+   * ProductCategory update
+   */
+  export type ProductCategoryUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * The data needed to update a ProductCategory.
+     */
+    data: XOR<ProductCategoryUpdateInput, ProductCategoryUncheckedUpdateInput>
+    /**
+     * Choose, which ProductCategory to update.
+     */
+    where: ProductCategoryWhereUniqueInput
+  }
+
+  /**
+   * ProductCategory updateMany
+   */
+  export type ProductCategoryUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ProductCategories.
+     */
+    data: XOR<ProductCategoryUpdateManyMutationInput, ProductCategoryUncheckedUpdateManyInput>
+    /**
+     * Filter which ProductCategories to update
+     */
+    where?: ProductCategoryWhereInput
+  }
+
+  /**
+   * ProductCategory upsert
+   */
+  export type ProductCategoryUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * The filter to search for the ProductCategory to update in case it exists.
+     */
+    where: ProductCategoryWhereUniqueInput
+    /**
+     * In case the ProductCategory found by the `where` argument doesn't exist, create a new ProductCategory with this data.
+     */
+    create: XOR<ProductCategoryCreateInput, ProductCategoryUncheckedCreateInput>
+    /**
+     * In case the ProductCategory was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ProductCategoryUpdateInput, ProductCategoryUncheckedUpdateInput>
+  }
+
+  /**
+   * ProductCategory delete
+   */
+  export type ProductCategoryDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+    /**
+     * Filter which ProductCategory to delete.
+     */
+    where: ProductCategoryWhereUniqueInput
+  }
+
+  /**
+   * ProductCategory deleteMany
+   */
+  export type ProductCategoryDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductCategories to delete
+     */
+    where?: ProductCategoryWhereInput
+  }
+
+  /**
+   * ProductCategory without action
+   */
+  export type ProductCategoryDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductCategory
+     */
+    select?: ProductCategorySelect<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ProductFlavor
+   */
+
+  export type AggregateProductFlavor = {
+    _count: ProductFlavorCountAggregateOutputType | null
+    _min: ProductFlavorMinAggregateOutputType | null
+    _max: ProductFlavorMaxAggregateOutputType | null
+  }
+
+  export type ProductFlavorMinAggregateOutputType = {
+    id: string | null
+    name: string | null
+    category: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductFlavorMaxAggregateOutputType = {
+    id: string | null
+    name: string | null
+    category: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductFlavorCountAggregateOutputType = {
+    id: number
+    name: number
+    category: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ProductFlavorMinAggregateInputType = {
+    id?: true
+    name?: true
+    category?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductFlavorMaxAggregateInputType = {
+    id?: true
+    name?: true
+    category?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductFlavorCountAggregateInputType = {
+    id?: true
+    name?: true
+    category?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ProductFlavorAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductFlavor to aggregate.
+     */
+    where?: ProductFlavorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductFlavors to fetch.
+     */
+    orderBy?: ProductFlavorOrderByWithRelationInput | ProductFlavorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ProductFlavorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductFlavors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductFlavors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ProductFlavors
+    **/
+    _count?: true | ProductFlavorCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ProductFlavorMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ProductFlavorMaxAggregateInputType
+  }
+
+  export type GetProductFlavorAggregateType<T extends ProductFlavorAggregateArgs> = {
+        [P in keyof T & keyof AggregateProductFlavor]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateProductFlavor[P]>
+      : GetScalarType<T[P], AggregateProductFlavor[P]>
+  }
+
+
+
+
+  export type ProductFlavorGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProductFlavorWhereInput
+    orderBy?: ProductFlavorOrderByWithAggregationInput | ProductFlavorOrderByWithAggregationInput[]
+    by: ProductFlavorScalarFieldEnum[] | ProductFlavorScalarFieldEnum
+    having?: ProductFlavorScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ProductFlavorCountAggregateInputType | true
+    _min?: ProductFlavorMinAggregateInputType
+    _max?: ProductFlavorMaxAggregateInputType
+  }
+
+  export type ProductFlavorGroupByOutputType = {
+    id: string
+    name: string
+    category: string
+    createdAt: Date
+    updatedAt: Date
+    _count: ProductFlavorCountAggregateOutputType | null
+    _min: ProductFlavorMinAggregateOutputType | null
+    _max: ProductFlavorMaxAggregateOutputType | null
+  }
+
+  type GetProductFlavorGroupByPayload<T extends ProductFlavorGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ProductFlavorGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ProductFlavorGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ProductFlavorGroupByOutputType[P]>
+            : GetScalarType<T[P], ProductFlavorGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ProductFlavorSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    category?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["productFlavor"]>
+
+  export type ProductFlavorSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    category?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["productFlavor"]>
+
+  export type ProductFlavorSelectScalar = {
+    id?: boolean
+    name?: boolean
+    category?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $ProductFlavorPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ProductFlavor"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      name: string
+      category: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["productFlavor"]>
+    composites: {}
+  }
+
+  type ProductFlavorGetPayload<S extends boolean | null | undefined | ProductFlavorDefaultArgs> = $Result.GetResult<Prisma.$ProductFlavorPayload, S>
+
+  type ProductFlavorCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ProductFlavorFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ProductFlavorCountAggregateInputType | true
+    }
+
+  export interface ProductFlavorDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ProductFlavor'], meta: { name: 'ProductFlavor' } }
+    /**
+     * Find zero or one ProductFlavor that matches the filter.
+     * @param {ProductFlavorFindUniqueArgs} args - Arguments to find a ProductFlavor
+     * @example
+     * // Get one ProductFlavor
+     * const productFlavor = await prisma.productFlavor.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ProductFlavorFindUniqueArgs>(args: SelectSubset<T, ProductFlavorFindUniqueArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one ProductFlavor that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ProductFlavorFindUniqueOrThrowArgs} args - Arguments to find a ProductFlavor
+     * @example
+     * // Get one ProductFlavor
+     * const productFlavor = await prisma.productFlavor.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ProductFlavorFindUniqueOrThrowArgs>(args: SelectSubset<T, ProductFlavorFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first ProductFlavor that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorFindFirstArgs} args - Arguments to find a ProductFlavor
+     * @example
+     * // Get one ProductFlavor
+     * const productFlavor = await prisma.productFlavor.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ProductFlavorFindFirstArgs>(args?: SelectSubset<T, ProductFlavorFindFirstArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first ProductFlavor that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorFindFirstOrThrowArgs} args - Arguments to find a ProductFlavor
+     * @example
+     * // Get one ProductFlavor
+     * const productFlavor = await prisma.productFlavor.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ProductFlavorFindFirstOrThrowArgs>(args?: SelectSubset<T, ProductFlavorFindFirstOrThrowArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more ProductFlavors that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ProductFlavors
+     * const productFlavors = await prisma.productFlavor.findMany()
+     * 
+     * // Get first 10 ProductFlavors
+     * const productFlavors = await prisma.productFlavor.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const productFlavorWithIdOnly = await prisma.productFlavor.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ProductFlavorFindManyArgs>(args?: SelectSubset<T, ProductFlavorFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a ProductFlavor.
+     * @param {ProductFlavorCreateArgs} args - Arguments to create a ProductFlavor.
+     * @example
+     * // Create one ProductFlavor
+     * const ProductFlavor = await prisma.productFlavor.create({
+     *   data: {
+     *     // ... data to create a ProductFlavor
+     *   }
+     * })
+     * 
+     */
+    create<T extends ProductFlavorCreateArgs>(args: SelectSubset<T, ProductFlavorCreateArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many ProductFlavors.
+     * @param {ProductFlavorCreateManyArgs} args - Arguments to create many ProductFlavors.
+     * @example
+     * // Create many ProductFlavors
+     * const productFlavor = await prisma.productFlavor.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ProductFlavorCreateManyArgs>(args?: SelectSubset<T, ProductFlavorCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ProductFlavors and returns the data saved in the database.
+     * @param {ProductFlavorCreateManyAndReturnArgs} args - Arguments to create many ProductFlavors.
+     * @example
+     * // Create many ProductFlavors
+     * const productFlavor = await prisma.productFlavor.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ProductFlavors and only return the `id`
+     * const productFlavorWithIdOnly = await prisma.productFlavor.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ProductFlavorCreateManyAndReturnArgs>(args?: SelectSubset<T, ProductFlavorCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a ProductFlavor.
+     * @param {ProductFlavorDeleteArgs} args - Arguments to delete one ProductFlavor.
+     * @example
+     * // Delete one ProductFlavor
+     * const ProductFlavor = await prisma.productFlavor.delete({
+     *   where: {
+     *     // ... filter to delete one ProductFlavor
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ProductFlavorDeleteArgs>(args: SelectSubset<T, ProductFlavorDeleteArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one ProductFlavor.
+     * @param {ProductFlavorUpdateArgs} args - Arguments to update one ProductFlavor.
+     * @example
+     * // Update one ProductFlavor
+     * const productFlavor = await prisma.productFlavor.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ProductFlavorUpdateArgs>(args: SelectSubset<T, ProductFlavorUpdateArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more ProductFlavors.
+     * @param {ProductFlavorDeleteManyArgs} args - Arguments to filter ProductFlavors to delete.
+     * @example
+     * // Delete a few ProductFlavors
+     * const { count } = await prisma.productFlavor.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ProductFlavorDeleteManyArgs>(args?: SelectSubset<T, ProductFlavorDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ProductFlavors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ProductFlavors
+     * const productFlavor = await prisma.productFlavor.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ProductFlavorUpdateManyArgs>(args: SelectSubset<T, ProductFlavorUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one ProductFlavor.
+     * @param {ProductFlavorUpsertArgs} args - Arguments to update or create a ProductFlavor.
+     * @example
+     * // Update or create a ProductFlavor
+     * const productFlavor = await prisma.productFlavor.upsert({
+     *   create: {
+     *     // ... data to create a ProductFlavor
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ProductFlavor we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ProductFlavorUpsertArgs>(args: SelectSubset<T, ProductFlavorUpsertArgs<ExtArgs>>): Prisma__ProductFlavorClient<$Result.GetResult<Prisma.$ProductFlavorPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of ProductFlavors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorCountArgs} args - Arguments to filter ProductFlavors to count.
+     * @example
+     * // Count the number of ProductFlavors
+     * const count = await prisma.productFlavor.count({
+     *   where: {
+     *     // ... the filter for the ProductFlavors we want to count
+     *   }
+     * })
+    **/
+    count<T extends ProductFlavorCountArgs>(
+      args?: Subset<T, ProductFlavorCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ProductFlavorCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ProductFlavor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ProductFlavorAggregateArgs>(args: Subset<T, ProductFlavorAggregateArgs>): Prisma.PrismaPromise<GetProductFlavorAggregateType<T>>
+
+    /**
+     * Group by ProductFlavor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductFlavorGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ProductFlavorGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ProductFlavorGroupByArgs['orderBy'] }
+        : { orderBy?: ProductFlavorGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ProductFlavorGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetProductFlavorGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ProductFlavor model
+   */
+  readonly fields: ProductFlavorFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ProductFlavor.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ProductFlavorClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ProductFlavor model
+   */ 
+  interface ProductFlavorFieldRefs {
+    readonly id: FieldRef<"ProductFlavor", 'String'>
+    readonly name: FieldRef<"ProductFlavor", 'String'>
+    readonly category: FieldRef<"ProductFlavor", 'String'>
+    readonly createdAt: FieldRef<"ProductFlavor", 'DateTime'>
+    readonly updatedAt: FieldRef<"ProductFlavor", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ProductFlavor findUnique
+   */
+  export type ProductFlavorFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter, which ProductFlavor to fetch.
+     */
+    where: ProductFlavorWhereUniqueInput
+  }
+
+  /**
+   * ProductFlavor findUniqueOrThrow
+   */
+  export type ProductFlavorFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter, which ProductFlavor to fetch.
+     */
+    where: ProductFlavorWhereUniqueInput
+  }
+
+  /**
+   * ProductFlavor findFirst
+   */
+  export type ProductFlavorFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter, which ProductFlavor to fetch.
+     */
+    where?: ProductFlavorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductFlavors to fetch.
+     */
+    orderBy?: ProductFlavorOrderByWithRelationInput | ProductFlavorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductFlavors.
+     */
+    cursor?: ProductFlavorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductFlavors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductFlavors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductFlavors.
+     */
+    distinct?: ProductFlavorScalarFieldEnum | ProductFlavorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductFlavor findFirstOrThrow
+   */
+  export type ProductFlavorFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter, which ProductFlavor to fetch.
+     */
+    where?: ProductFlavorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductFlavors to fetch.
+     */
+    orderBy?: ProductFlavorOrderByWithRelationInput | ProductFlavorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductFlavors.
+     */
+    cursor?: ProductFlavorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductFlavors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductFlavors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductFlavors.
+     */
+    distinct?: ProductFlavorScalarFieldEnum | ProductFlavorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductFlavor findMany
+   */
+  export type ProductFlavorFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter, which ProductFlavors to fetch.
+     */
+    where?: ProductFlavorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductFlavors to fetch.
+     */
+    orderBy?: ProductFlavorOrderByWithRelationInput | ProductFlavorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ProductFlavors.
+     */
+    cursor?: ProductFlavorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductFlavors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductFlavors.
+     */
+    skip?: number
+    distinct?: ProductFlavorScalarFieldEnum | ProductFlavorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductFlavor create
+   */
+  export type ProductFlavorCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * The data needed to create a ProductFlavor.
+     */
+    data: XOR<ProductFlavorCreateInput, ProductFlavorUncheckedCreateInput>
+  }
+
+  /**
+   * ProductFlavor createMany
+   */
+  export type ProductFlavorCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ProductFlavors.
+     */
+    data: ProductFlavorCreateManyInput | ProductFlavorCreateManyInput[]
+  }
+
+  /**
+   * ProductFlavor createManyAndReturn
+   */
+  export type ProductFlavorCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many ProductFlavors.
+     */
+    data: ProductFlavorCreateManyInput | ProductFlavorCreateManyInput[]
+  }
+
+  /**
+   * ProductFlavor update
+   */
+  export type ProductFlavorUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * The data needed to update a ProductFlavor.
+     */
+    data: XOR<ProductFlavorUpdateInput, ProductFlavorUncheckedUpdateInput>
+    /**
+     * Choose, which ProductFlavor to update.
+     */
+    where: ProductFlavorWhereUniqueInput
+  }
+
+  /**
+   * ProductFlavor updateMany
+   */
+  export type ProductFlavorUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ProductFlavors.
+     */
+    data: XOR<ProductFlavorUpdateManyMutationInput, ProductFlavorUncheckedUpdateManyInput>
+    /**
+     * Filter which ProductFlavors to update
+     */
+    where?: ProductFlavorWhereInput
+  }
+
+  /**
+   * ProductFlavor upsert
+   */
+  export type ProductFlavorUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * The filter to search for the ProductFlavor to update in case it exists.
+     */
+    where: ProductFlavorWhereUniqueInput
+    /**
+     * In case the ProductFlavor found by the `where` argument doesn't exist, create a new ProductFlavor with this data.
+     */
+    create: XOR<ProductFlavorCreateInput, ProductFlavorUncheckedCreateInput>
+    /**
+     * In case the ProductFlavor was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ProductFlavorUpdateInput, ProductFlavorUncheckedUpdateInput>
+  }
+
+  /**
+   * ProductFlavor delete
+   */
+  export type ProductFlavorDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
+    /**
+     * Filter which ProductFlavor to delete.
+     */
+    where: ProductFlavorWhereUniqueInput
+  }
+
+  /**
+   * ProductFlavor deleteMany
+   */
+  export type ProductFlavorDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductFlavors to delete
+     */
+    where?: ProductFlavorWhereInput
+  }
+
+  /**
+   * ProductFlavor without action
+   */
+  export type ProductFlavorDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductFlavor
+     */
+    select?: ProductFlavorSelect<ExtArgs> | null
   }
 
 
@@ -14256,6 +16263,7 @@ export namespace Prisma {
     remarks?: boolean
     createdAt?: boolean
     items?: boolean | StockReceiving$itemsArgs<ExtArgs>
+    photos?: boolean | StockReceiving$photosArgs<ExtArgs>
     _count?: boolean | StockReceivingCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["stockReceiving"]>
 
@@ -14293,6 +16301,7 @@ export namespace Prisma {
 
   export type StockReceivingInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     items?: boolean | StockReceiving$itemsArgs<ExtArgs>
+    photos?: boolean | StockReceiving$photosArgs<ExtArgs>
     _count?: boolean | StockReceivingCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type StockReceivingIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -14301,6 +16310,7 @@ export namespace Prisma {
     name: "StockReceiving"
     objects: {
       items: Prisma.$StockReceivingItemPayload<ExtArgs>[]
+      photos: Prisma.$StockReceivingPhotoPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -14681,6 +16691,7 @@ export namespace Prisma {
   export interface Prisma__StockReceivingClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     items<T extends StockReceiving$itemsArgs<ExtArgs> = {}>(args?: Subset<T, StockReceiving$itemsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StockReceivingItemPayload<ExtArgs>, T, "findMany"> | Null>
+    photos<T extends StockReceiving$photosArgs<ExtArgs> = {}>(args?: Subset<T, StockReceiving$photosArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findMany"> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -15055,6 +17066,26 @@ export namespace Prisma {
   }
 
   /**
+   * StockReceiving.photos
+   */
+  export type StockReceiving$photosArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    where?: StockReceivingPhotoWhereInput
+    orderBy?: StockReceivingPhotoOrderByWithRelationInput | StockReceivingPhotoOrderByWithRelationInput[]
+    cursor?: StockReceivingPhotoWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: StockReceivingPhotoScalarFieldEnum | StockReceivingPhotoScalarFieldEnum[]
+  }
+
+  /**
    * StockReceiving without action
    */
   export type StockReceivingDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -15066,6 +17097,937 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: StockReceivingInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model StockReceivingPhoto
+   */
+
+  export type AggregateStockReceivingPhoto = {
+    _count: StockReceivingPhotoCountAggregateOutputType | null
+    _min: StockReceivingPhotoMinAggregateOutputType | null
+    _max: StockReceivingPhotoMaxAggregateOutputType | null
+  }
+
+  export type StockReceivingPhotoMinAggregateOutputType = {
+    id: string | null
+    receivingId: string | null
+    photoPath: string | null
+    fileName: string | null
+    createdAt: Date | null
+  }
+
+  export type StockReceivingPhotoMaxAggregateOutputType = {
+    id: string | null
+    receivingId: string | null
+    photoPath: string | null
+    fileName: string | null
+    createdAt: Date | null
+  }
+
+  export type StockReceivingPhotoCountAggregateOutputType = {
+    id: number
+    receivingId: number
+    photoPath: number
+    fileName: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type StockReceivingPhotoMinAggregateInputType = {
+    id?: true
+    receivingId?: true
+    photoPath?: true
+    fileName?: true
+    createdAt?: true
+  }
+
+  export type StockReceivingPhotoMaxAggregateInputType = {
+    id?: true
+    receivingId?: true
+    photoPath?: true
+    fileName?: true
+    createdAt?: true
+  }
+
+  export type StockReceivingPhotoCountAggregateInputType = {
+    id?: true
+    receivingId?: true
+    photoPath?: true
+    fileName?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type StockReceivingPhotoAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which StockReceivingPhoto to aggregate.
+     */
+    where?: StockReceivingPhotoWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StockReceivingPhotos to fetch.
+     */
+    orderBy?: StockReceivingPhotoOrderByWithRelationInput | StockReceivingPhotoOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: StockReceivingPhotoWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StockReceivingPhotos from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StockReceivingPhotos.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned StockReceivingPhotos
+    **/
+    _count?: true | StockReceivingPhotoCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: StockReceivingPhotoMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: StockReceivingPhotoMaxAggregateInputType
+  }
+
+  export type GetStockReceivingPhotoAggregateType<T extends StockReceivingPhotoAggregateArgs> = {
+        [P in keyof T & keyof AggregateStockReceivingPhoto]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateStockReceivingPhoto[P]>
+      : GetScalarType<T[P], AggregateStockReceivingPhoto[P]>
+  }
+
+
+
+
+  export type StockReceivingPhotoGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: StockReceivingPhotoWhereInput
+    orderBy?: StockReceivingPhotoOrderByWithAggregationInput | StockReceivingPhotoOrderByWithAggregationInput[]
+    by: StockReceivingPhotoScalarFieldEnum[] | StockReceivingPhotoScalarFieldEnum
+    having?: StockReceivingPhotoScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: StockReceivingPhotoCountAggregateInputType | true
+    _min?: StockReceivingPhotoMinAggregateInputType
+    _max?: StockReceivingPhotoMaxAggregateInputType
+  }
+
+  export type StockReceivingPhotoGroupByOutputType = {
+    id: string
+    receivingId: string
+    photoPath: string
+    fileName: string | null
+    createdAt: Date
+    _count: StockReceivingPhotoCountAggregateOutputType | null
+    _min: StockReceivingPhotoMinAggregateOutputType | null
+    _max: StockReceivingPhotoMaxAggregateOutputType | null
+  }
+
+  type GetStockReceivingPhotoGroupByPayload<T extends StockReceivingPhotoGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<StockReceivingPhotoGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof StockReceivingPhotoGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], StockReceivingPhotoGroupByOutputType[P]>
+            : GetScalarType<T[P], StockReceivingPhotoGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type StockReceivingPhotoSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    receivingId?: boolean
+    photoPath?: boolean
+    fileName?: boolean
+    createdAt?: boolean
+    receiving?: boolean | StockReceivingDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["stockReceivingPhoto"]>
+
+  export type StockReceivingPhotoSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    receivingId?: boolean
+    photoPath?: boolean
+    fileName?: boolean
+    createdAt?: boolean
+    receiving?: boolean | StockReceivingDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["stockReceivingPhoto"]>
+
+  export type StockReceivingPhotoSelectScalar = {
+    id?: boolean
+    receivingId?: boolean
+    photoPath?: boolean
+    fileName?: boolean
+    createdAt?: boolean
+  }
+
+  export type StockReceivingPhotoInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    receiving?: boolean | StockReceivingDefaultArgs<ExtArgs>
+  }
+  export type StockReceivingPhotoIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    receiving?: boolean | StockReceivingDefaultArgs<ExtArgs>
+  }
+
+  export type $StockReceivingPhotoPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "StockReceivingPhoto"
+    objects: {
+      receiving: Prisma.$StockReceivingPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      receivingId: string
+      photoPath: string
+      fileName: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["stockReceivingPhoto"]>
+    composites: {}
+  }
+
+  type StockReceivingPhotoGetPayload<S extends boolean | null | undefined | StockReceivingPhotoDefaultArgs> = $Result.GetResult<Prisma.$StockReceivingPhotoPayload, S>
+
+  type StockReceivingPhotoCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<StockReceivingPhotoFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: StockReceivingPhotoCountAggregateInputType | true
+    }
+
+  export interface StockReceivingPhotoDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['StockReceivingPhoto'], meta: { name: 'StockReceivingPhoto' } }
+    /**
+     * Find zero or one StockReceivingPhoto that matches the filter.
+     * @param {StockReceivingPhotoFindUniqueArgs} args - Arguments to find a StockReceivingPhoto
+     * @example
+     * // Get one StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends StockReceivingPhotoFindUniqueArgs>(args: SelectSubset<T, StockReceivingPhotoFindUniqueArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one StockReceivingPhoto that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {StockReceivingPhotoFindUniqueOrThrowArgs} args - Arguments to find a StockReceivingPhoto
+     * @example
+     * // Get one StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends StockReceivingPhotoFindUniqueOrThrowArgs>(args: SelectSubset<T, StockReceivingPhotoFindUniqueOrThrowArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first StockReceivingPhoto that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoFindFirstArgs} args - Arguments to find a StockReceivingPhoto
+     * @example
+     * // Get one StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends StockReceivingPhotoFindFirstArgs>(args?: SelectSubset<T, StockReceivingPhotoFindFirstArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first StockReceivingPhoto that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoFindFirstOrThrowArgs} args - Arguments to find a StockReceivingPhoto
+     * @example
+     * // Get one StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends StockReceivingPhotoFindFirstOrThrowArgs>(args?: SelectSubset<T, StockReceivingPhotoFindFirstOrThrowArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more StockReceivingPhotos that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all StockReceivingPhotos
+     * const stockReceivingPhotos = await prisma.stockReceivingPhoto.findMany()
+     * 
+     * // Get first 10 StockReceivingPhotos
+     * const stockReceivingPhotos = await prisma.stockReceivingPhoto.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const stockReceivingPhotoWithIdOnly = await prisma.stockReceivingPhoto.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends StockReceivingPhotoFindManyArgs>(args?: SelectSubset<T, StockReceivingPhotoFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a StockReceivingPhoto.
+     * @param {StockReceivingPhotoCreateArgs} args - Arguments to create a StockReceivingPhoto.
+     * @example
+     * // Create one StockReceivingPhoto
+     * const StockReceivingPhoto = await prisma.stockReceivingPhoto.create({
+     *   data: {
+     *     // ... data to create a StockReceivingPhoto
+     *   }
+     * })
+     * 
+     */
+    create<T extends StockReceivingPhotoCreateArgs>(args: SelectSubset<T, StockReceivingPhotoCreateArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many StockReceivingPhotos.
+     * @param {StockReceivingPhotoCreateManyArgs} args - Arguments to create many StockReceivingPhotos.
+     * @example
+     * // Create many StockReceivingPhotos
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends StockReceivingPhotoCreateManyArgs>(args?: SelectSubset<T, StockReceivingPhotoCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many StockReceivingPhotos and returns the data saved in the database.
+     * @param {StockReceivingPhotoCreateManyAndReturnArgs} args - Arguments to create many StockReceivingPhotos.
+     * @example
+     * // Create many StockReceivingPhotos
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many StockReceivingPhotos and only return the `id`
+     * const stockReceivingPhotoWithIdOnly = await prisma.stockReceivingPhoto.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends StockReceivingPhotoCreateManyAndReturnArgs>(args?: SelectSubset<T, StockReceivingPhotoCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a StockReceivingPhoto.
+     * @param {StockReceivingPhotoDeleteArgs} args - Arguments to delete one StockReceivingPhoto.
+     * @example
+     * // Delete one StockReceivingPhoto
+     * const StockReceivingPhoto = await prisma.stockReceivingPhoto.delete({
+     *   where: {
+     *     // ... filter to delete one StockReceivingPhoto
+     *   }
+     * })
+     * 
+     */
+    delete<T extends StockReceivingPhotoDeleteArgs>(args: SelectSubset<T, StockReceivingPhotoDeleteArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one StockReceivingPhoto.
+     * @param {StockReceivingPhotoUpdateArgs} args - Arguments to update one StockReceivingPhoto.
+     * @example
+     * // Update one StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends StockReceivingPhotoUpdateArgs>(args: SelectSubset<T, StockReceivingPhotoUpdateArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more StockReceivingPhotos.
+     * @param {StockReceivingPhotoDeleteManyArgs} args - Arguments to filter StockReceivingPhotos to delete.
+     * @example
+     * // Delete a few StockReceivingPhotos
+     * const { count } = await prisma.stockReceivingPhoto.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends StockReceivingPhotoDeleteManyArgs>(args?: SelectSubset<T, StockReceivingPhotoDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more StockReceivingPhotos.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many StockReceivingPhotos
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends StockReceivingPhotoUpdateManyArgs>(args: SelectSubset<T, StockReceivingPhotoUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one StockReceivingPhoto.
+     * @param {StockReceivingPhotoUpsertArgs} args - Arguments to update or create a StockReceivingPhoto.
+     * @example
+     * // Update or create a StockReceivingPhoto
+     * const stockReceivingPhoto = await prisma.stockReceivingPhoto.upsert({
+     *   create: {
+     *     // ... data to create a StockReceivingPhoto
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the StockReceivingPhoto we want to update
+     *   }
+     * })
+     */
+    upsert<T extends StockReceivingPhotoUpsertArgs>(args: SelectSubset<T, StockReceivingPhotoUpsertArgs<ExtArgs>>): Prisma__StockReceivingPhotoClient<$Result.GetResult<Prisma.$StockReceivingPhotoPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of StockReceivingPhotos.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoCountArgs} args - Arguments to filter StockReceivingPhotos to count.
+     * @example
+     * // Count the number of StockReceivingPhotos
+     * const count = await prisma.stockReceivingPhoto.count({
+     *   where: {
+     *     // ... the filter for the StockReceivingPhotos we want to count
+     *   }
+     * })
+    **/
+    count<T extends StockReceivingPhotoCountArgs>(
+      args?: Subset<T, StockReceivingPhotoCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], StockReceivingPhotoCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a StockReceivingPhoto.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends StockReceivingPhotoAggregateArgs>(args: Subset<T, StockReceivingPhotoAggregateArgs>): Prisma.PrismaPromise<GetStockReceivingPhotoAggregateType<T>>
+
+    /**
+     * Group by StockReceivingPhoto.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StockReceivingPhotoGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends StockReceivingPhotoGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: StockReceivingPhotoGroupByArgs['orderBy'] }
+        : { orderBy?: StockReceivingPhotoGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, StockReceivingPhotoGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetStockReceivingPhotoGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the StockReceivingPhoto model
+   */
+  readonly fields: StockReceivingPhotoFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for StockReceivingPhoto.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__StockReceivingPhotoClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    receiving<T extends StockReceivingDefaultArgs<ExtArgs> = {}>(args?: Subset<T, StockReceivingDefaultArgs<ExtArgs>>): Prisma__StockReceivingClient<$Result.GetResult<Prisma.$StockReceivingPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the StockReceivingPhoto model
+   */ 
+  interface StockReceivingPhotoFieldRefs {
+    readonly id: FieldRef<"StockReceivingPhoto", 'String'>
+    readonly receivingId: FieldRef<"StockReceivingPhoto", 'String'>
+    readonly photoPath: FieldRef<"StockReceivingPhoto", 'String'>
+    readonly fileName: FieldRef<"StockReceivingPhoto", 'String'>
+    readonly createdAt: FieldRef<"StockReceivingPhoto", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * StockReceivingPhoto findUnique
+   */
+  export type StockReceivingPhotoFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter, which StockReceivingPhoto to fetch.
+     */
+    where: StockReceivingPhotoWhereUniqueInput
+  }
+
+  /**
+   * StockReceivingPhoto findUniqueOrThrow
+   */
+  export type StockReceivingPhotoFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter, which StockReceivingPhoto to fetch.
+     */
+    where: StockReceivingPhotoWhereUniqueInput
+  }
+
+  /**
+   * StockReceivingPhoto findFirst
+   */
+  export type StockReceivingPhotoFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter, which StockReceivingPhoto to fetch.
+     */
+    where?: StockReceivingPhotoWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StockReceivingPhotos to fetch.
+     */
+    orderBy?: StockReceivingPhotoOrderByWithRelationInput | StockReceivingPhotoOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for StockReceivingPhotos.
+     */
+    cursor?: StockReceivingPhotoWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StockReceivingPhotos from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StockReceivingPhotos.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of StockReceivingPhotos.
+     */
+    distinct?: StockReceivingPhotoScalarFieldEnum | StockReceivingPhotoScalarFieldEnum[]
+  }
+
+  /**
+   * StockReceivingPhoto findFirstOrThrow
+   */
+  export type StockReceivingPhotoFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter, which StockReceivingPhoto to fetch.
+     */
+    where?: StockReceivingPhotoWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StockReceivingPhotos to fetch.
+     */
+    orderBy?: StockReceivingPhotoOrderByWithRelationInput | StockReceivingPhotoOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for StockReceivingPhotos.
+     */
+    cursor?: StockReceivingPhotoWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StockReceivingPhotos from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StockReceivingPhotos.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of StockReceivingPhotos.
+     */
+    distinct?: StockReceivingPhotoScalarFieldEnum | StockReceivingPhotoScalarFieldEnum[]
+  }
+
+  /**
+   * StockReceivingPhoto findMany
+   */
+  export type StockReceivingPhotoFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter, which StockReceivingPhotos to fetch.
+     */
+    where?: StockReceivingPhotoWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StockReceivingPhotos to fetch.
+     */
+    orderBy?: StockReceivingPhotoOrderByWithRelationInput | StockReceivingPhotoOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing StockReceivingPhotos.
+     */
+    cursor?: StockReceivingPhotoWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StockReceivingPhotos from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StockReceivingPhotos.
+     */
+    skip?: number
+    distinct?: StockReceivingPhotoScalarFieldEnum | StockReceivingPhotoScalarFieldEnum[]
+  }
+
+  /**
+   * StockReceivingPhoto create
+   */
+  export type StockReceivingPhotoCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * The data needed to create a StockReceivingPhoto.
+     */
+    data: XOR<StockReceivingPhotoCreateInput, StockReceivingPhotoUncheckedCreateInput>
+  }
+
+  /**
+   * StockReceivingPhoto createMany
+   */
+  export type StockReceivingPhotoCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many StockReceivingPhotos.
+     */
+    data: StockReceivingPhotoCreateManyInput | StockReceivingPhotoCreateManyInput[]
+  }
+
+  /**
+   * StockReceivingPhoto createManyAndReturn
+   */
+  export type StockReceivingPhotoCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many StockReceivingPhotos.
+     */
+    data: StockReceivingPhotoCreateManyInput | StockReceivingPhotoCreateManyInput[]
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * StockReceivingPhoto update
+   */
+  export type StockReceivingPhotoUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * The data needed to update a StockReceivingPhoto.
+     */
+    data: XOR<StockReceivingPhotoUpdateInput, StockReceivingPhotoUncheckedUpdateInput>
+    /**
+     * Choose, which StockReceivingPhoto to update.
+     */
+    where: StockReceivingPhotoWhereUniqueInput
+  }
+
+  /**
+   * StockReceivingPhoto updateMany
+   */
+  export type StockReceivingPhotoUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update StockReceivingPhotos.
+     */
+    data: XOR<StockReceivingPhotoUpdateManyMutationInput, StockReceivingPhotoUncheckedUpdateManyInput>
+    /**
+     * Filter which StockReceivingPhotos to update
+     */
+    where?: StockReceivingPhotoWhereInput
+  }
+
+  /**
+   * StockReceivingPhoto upsert
+   */
+  export type StockReceivingPhotoUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * The filter to search for the StockReceivingPhoto to update in case it exists.
+     */
+    where: StockReceivingPhotoWhereUniqueInput
+    /**
+     * In case the StockReceivingPhoto found by the `where` argument doesn't exist, create a new StockReceivingPhoto with this data.
+     */
+    create: XOR<StockReceivingPhotoCreateInput, StockReceivingPhotoUncheckedCreateInput>
+    /**
+     * In case the StockReceivingPhoto was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<StockReceivingPhotoUpdateInput, StockReceivingPhotoUncheckedUpdateInput>
+  }
+
+  /**
+   * StockReceivingPhoto delete
+   */
+  export type StockReceivingPhotoDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
+    /**
+     * Filter which StockReceivingPhoto to delete.
+     */
+    where: StockReceivingPhotoWhereUniqueInput
+  }
+
+  /**
+   * StockReceivingPhoto deleteMany
+   */
+  export type StockReceivingPhotoDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which StockReceivingPhotos to delete
+     */
+    where?: StockReceivingPhotoWhereInput
+  }
+
+  /**
+   * StockReceivingPhoto without action
+   */
+  export type StockReceivingPhotoDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StockReceivingPhoto
+     */
+    select?: StockReceivingPhotoSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: StockReceivingPhotoInclude<ExtArgs> | null
   }
 
 
@@ -30902,6 +33864,27 @@ export namespace Prisma {
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+  export const ProductCategoryScalarFieldEnum: {
+    id: 'id',
+    name: 'name',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ProductCategoryScalarFieldEnum = (typeof ProductCategoryScalarFieldEnum)[keyof typeof ProductCategoryScalarFieldEnum]
+
+
+  export const ProductFlavorScalarFieldEnum: {
+    id: 'id',
+    name: 'name',
+    category: 'category',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ProductFlavorScalarFieldEnum = (typeof ProductFlavorScalarFieldEnum)[keyof typeof ProductFlavorScalarFieldEnum]
+
+
   export const ProductScalarFieldEnum: {
     id: 'id',
     sku: 'sku',
@@ -31094,6 +34077,17 @@ export namespace Prisma {
   };
 
   export type StockReceivingScalarFieldEnum = (typeof StockReceivingScalarFieldEnum)[keyof typeof StockReceivingScalarFieldEnum]
+
+
+  export const StockReceivingPhotoScalarFieldEnum: {
+    id: 'id',
+    receivingId: 'receivingId',
+    photoPath: 'photoPath',
+    fileName: 'fileName',
+    createdAt: 'createdAt'
+  };
+
+  export type StockReceivingPhotoScalarFieldEnum = (typeof StockReceivingPhotoScalarFieldEnum)[keyof typeof StockReceivingPhotoScalarFieldEnum]
 
 
   export const StockReceivingItemScalarFieldEnum: {
@@ -31549,6 +34543,106 @@ export namespace Prisma {
     lastLogin?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
+  }
+
+  export type ProductCategoryWhereInput = {
+    AND?: ProductCategoryWhereInput | ProductCategoryWhereInput[]
+    OR?: ProductCategoryWhereInput[]
+    NOT?: ProductCategoryWhereInput | ProductCategoryWhereInput[]
+    id?: StringFilter<"ProductCategory"> | string
+    name?: StringFilter<"ProductCategory"> | string
+    createdAt?: DateTimeFilter<"ProductCategory"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductCategory"> | Date | string
+  }
+
+  export type ProductCategoryOrderByWithRelationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductCategoryWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    name?: string
+    AND?: ProductCategoryWhereInput | ProductCategoryWhereInput[]
+    OR?: ProductCategoryWhereInput[]
+    NOT?: ProductCategoryWhereInput | ProductCategoryWhereInput[]
+    createdAt?: DateTimeFilter<"ProductCategory"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductCategory"> | Date | string
+  }, "id" | "name">
+
+  export type ProductCategoryOrderByWithAggregationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ProductCategoryCountOrderByAggregateInput
+    _max?: ProductCategoryMaxOrderByAggregateInput
+    _min?: ProductCategoryMinOrderByAggregateInput
+  }
+
+  export type ProductCategoryScalarWhereWithAggregatesInput = {
+    AND?: ProductCategoryScalarWhereWithAggregatesInput | ProductCategoryScalarWhereWithAggregatesInput[]
+    OR?: ProductCategoryScalarWhereWithAggregatesInput[]
+    NOT?: ProductCategoryScalarWhereWithAggregatesInput | ProductCategoryScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ProductCategory"> | string
+    name?: StringWithAggregatesFilter<"ProductCategory"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"ProductCategory"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ProductCategory"> | Date | string
+  }
+
+  export type ProductFlavorWhereInput = {
+    AND?: ProductFlavorWhereInput | ProductFlavorWhereInput[]
+    OR?: ProductFlavorWhereInput[]
+    NOT?: ProductFlavorWhereInput | ProductFlavorWhereInput[]
+    id?: StringFilter<"ProductFlavor"> | string
+    name?: StringFilter<"ProductFlavor"> | string
+    category?: StringFilter<"ProductFlavor"> | string
+    createdAt?: DateTimeFilter<"ProductFlavor"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductFlavor"> | Date | string
+  }
+
+  export type ProductFlavorOrderByWithRelationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    category?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductFlavorWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    name_category?: ProductFlavorNameCategoryCompoundUniqueInput
+    AND?: ProductFlavorWhereInput | ProductFlavorWhereInput[]
+    OR?: ProductFlavorWhereInput[]
+    NOT?: ProductFlavorWhereInput | ProductFlavorWhereInput[]
+    name?: StringFilter<"ProductFlavor"> | string
+    category?: StringFilter<"ProductFlavor"> | string
+    createdAt?: DateTimeFilter<"ProductFlavor"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductFlavor"> | Date | string
+  }, "id" | "name_category">
+
+  export type ProductFlavorOrderByWithAggregationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    category?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ProductFlavorCountOrderByAggregateInput
+    _max?: ProductFlavorMaxOrderByAggregateInput
+    _min?: ProductFlavorMinOrderByAggregateInput
+  }
+
+  export type ProductFlavorScalarWhereWithAggregatesInput = {
+    AND?: ProductFlavorScalarWhereWithAggregatesInput | ProductFlavorScalarWhereWithAggregatesInput[]
+    OR?: ProductFlavorScalarWhereWithAggregatesInput[]
+    NOT?: ProductFlavorScalarWhereWithAggregatesInput | ProductFlavorScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ProductFlavor"> | string
+    name?: StringWithAggregatesFilter<"ProductFlavor"> | string
+    category?: StringWithAggregatesFilter<"ProductFlavor"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"ProductFlavor"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ProductFlavor"> | Date | string
   }
 
   export type ProductWhereInput = {
@@ -32470,6 +35564,7 @@ export namespace Prisma {
     remarks?: StringNullableFilter<"StockReceiving"> | string | null
     createdAt?: DateTimeFilter<"StockReceiving"> | Date | string
     items?: StockReceivingItemListRelationFilter
+    photos?: StockReceivingPhotoListRelationFilter
   }
 
   export type StockReceivingOrderByWithRelationInput = {
@@ -32487,6 +35582,7 @@ export namespace Prisma {
     remarks?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     items?: StockReceivingItemOrderByRelationAggregateInput
+    photos?: StockReceivingPhotoOrderByRelationAggregateInput
   }
 
   export type StockReceivingWhereUniqueInput = Prisma.AtLeast<{
@@ -32507,6 +35603,7 @@ export namespace Prisma {
     remarks?: StringNullableFilter<"StockReceiving"> | string | null
     createdAt?: DateTimeFilter<"StockReceiving"> | Date | string
     items?: StockReceivingItemListRelationFilter
+    photos?: StockReceivingPhotoListRelationFilter
   }, "id">
 
   export type StockReceivingOrderByWithAggregationInput = {
@@ -32547,6 +35644,61 @@ export namespace Prisma {
     receiptPhotoPath?: StringNullableWithAggregatesFilter<"StockReceiving"> | string | null
     remarks?: StringNullableWithAggregatesFilter<"StockReceiving"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"StockReceiving"> | Date | string
+  }
+
+  export type StockReceivingPhotoWhereInput = {
+    AND?: StockReceivingPhotoWhereInput | StockReceivingPhotoWhereInput[]
+    OR?: StockReceivingPhotoWhereInput[]
+    NOT?: StockReceivingPhotoWhereInput | StockReceivingPhotoWhereInput[]
+    id?: StringFilter<"StockReceivingPhoto"> | string
+    receivingId?: StringFilter<"StockReceivingPhoto"> | string
+    photoPath?: StringFilter<"StockReceivingPhoto"> | string
+    fileName?: StringNullableFilter<"StockReceivingPhoto"> | string | null
+    createdAt?: DateTimeFilter<"StockReceivingPhoto"> | Date | string
+    receiving?: XOR<StockReceivingRelationFilter, StockReceivingWhereInput>
+  }
+
+  export type StockReceivingPhotoOrderByWithRelationInput = {
+    id?: SortOrder
+    receivingId?: SortOrder
+    photoPath?: SortOrder
+    fileName?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    receiving?: StockReceivingOrderByWithRelationInput
+  }
+
+  export type StockReceivingPhotoWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: StockReceivingPhotoWhereInput | StockReceivingPhotoWhereInput[]
+    OR?: StockReceivingPhotoWhereInput[]
+    NOT?: StockReceivingPhotoWhereInput | StockReceivingPhotoWhereInput[]
+    receivingId?: StringFilter<"StockReceivingPhoto"> | string
+    photoPath?: StringFilter<"StockReceivingPhoto"> | string
+    fileName?: StringNullableFilter<"StockReceivingPhoto"> | string | null
+    createdAt?: DateTimeFilter<"StockReceivingPhoto"> | Date | string
+    receiving?: XOR<StockReceivingRelationFilter, StockReceivingWhereInput>
+  }, "id">
+
+  export type StockReceivingPhotoOrderByWithAggregationInput = {
+    id?: SortOrder
+    receivingId?: SortOrder
+    photoPath?: SortOrder
+    fileName?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: StockReceivingPhotoCountOrderByAggregateInput
+    _max?: StockReceivingPhotoMaxOrderByAggregateInput
+    _min?: StockReceivingPhotoMinOrderByAggregateInput
+  }
+
+  export type StockReceivingPhotoScalarWhereWithAggregatesInput = {
+    AND?: StockReceivingPhotoScalarWhereWithAggregatesInput | StockReceivingPhotoScalarWhereWithAggregatesInput[]
+    OR?: StockReceivingPhotoScalarWhereWithAggregatesInput[]
+    NOT?: StockReceivingPhotoScalarWhereWithAggregatesInput | StockReceivingPhotoScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"StockReceivingPhoto"> | string
+    receivingId?: StringWithAggregatesFilter<"StockReceivingPhoto"> | string
+    photoPath?: StringWithAggregatesFilter<"StockReceivingPhoto"> | string
+    fileName?: StringNullableWithAggregatesFilter<"StockReceivingPhoto"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"StockReceivingPhoto"> | Date | string
   }
 
   export type StockReceivingItemWhereInput = {
@@ -34132,6 +37284,111 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ProductCategoryCreateInput = {
+    id?: string
+    name: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductCategoryUncheckedCreateInput = {
+    id?: string
+    name: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductCategoryUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductCategoryUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductCategoryCreateManyInput = {
+    id?: string
+    name: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductCategoryUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductCategoryUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductFlavorCreateInput = {
+    id?: string
+    name: string
+    category: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductFlavorUncheckedCreateInput = {
+    id?: string
+    name: string
+    category: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductFlavorUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductFlavorUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductFlavorCreateManyInput = {
+    id?: string
+    name: string
+    category: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductFlavorUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductFlavorUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ProductCreateInput = {
     id: string
     sku?: string | null
@@ -35205,6 +38462,7 @@ export namespace Prisma {
     remarks?: string | null
     createdAt?: Date | string
     items?: StockReceivingItemCreateNestedManyWithoutReceivingInput
+    photos?: StockReceivingPhotoCreateNestedManyWithoutReceivingInput
   }
 
   export type StockReceivingUncheckedCreateInput = {
@@ -35222,6 +38480,7 @@ export namespace Prisma {
     remarks?: string | null
     createdAt?: Date | string
     items?: StockReceivingItemUncheckedCreateNestedManyWithoutReceivingInput
+    photos?: StockReceivingPhotoUncheckedCreateNestedManyWithoutReceivingInput
   }
 
   export type StockReceivingUpdateInput = {
@@ -35239,6 +38498,7 @@ export namespace Prisma {
     remarks?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     items?: StockReceivingItemUpdateManyWithoutReceivingNestedInput
+    photos?: StockReceivingPhotoUpdateManyWithoutReceivingNestedInput
   }
 
   export type StockReceivingUncheckedUpdateInput = {
@@ -35256,6 +38516,7 @@ export namespace Prisma {
     remarks?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     items?: StockReceivingItemUncheckedUpdateManyWithoutReceivingNestedInput
+    photos?: StockReceivingPhotoUncheckedUpdateManyWithoutReceivingNestedInput
   }
 
   export type StockReceivingCreateManyInput = {
@@ -35303,6 +38564,61 @@ export namespace Prisma {
     totalReceivedValue?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     receiptPhotoPath?: NullableStringFieldUpdateOperationsInput | string | null
     remarks?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StockReceivingPhotoCreateInput = {
+    id?: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+    receiving: StockReceivingCreateNestedOneWithoutPhotosInput
+  }
+
+  export type StockReceivingPhotoUncheckedCreateInput = {
+    id?: string
+    receivingId: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+  }
+
+  export type StockReceivingPhotoUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    receiving?: StockReceivingUpdateOneRequiredWithoutPhotosNestedInput
+  }
+
+  export type StockReceivingPhotoUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    receivingId?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StockReceivingPhotoCreateManyInput = {
+    id?: string
+    receivingId: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+  }
+
+  export type StockReceivingPhotoUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StockReceivingPhotoUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    receivingId?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -37187,6 +40503,56 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
+  export type ProductCategoryCountOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductCategoryMaxOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductCategoryMinOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductFlavorNameCategoryCompoundUniqueInput = {
+    name: string
+    category: string
+  }
+
+  export type ProductFlavorCountOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    category?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductFlavorMaxOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    category?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductFlavorMinOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    category?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
   export type DecimalNullableFilter<$PrismaModel = never> = {
     equals?: Decimal | DecimalJsLike | number | string | DecimalFieldRefInput<$PrismaModel> | null
     in?: Decimal[] | DecimalJsLike[] | number[] | string[] | null
@@ -37908,7 +41274,17 @@ export namespace Prisma {
     none?: StockReceivingItemWhereInput
   }
 
+  export type StockReceivingPhotoListRelationFilter = {
+    every?: StockReceivingPhotoWhereInput
+    some?: StockReceivingPhotoWhereInput
+    none?: StockReceivingPhotoWhereInput
+  }
+
   export type StockReceivingItemOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type StockReceivingPhotoOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -37971,6 +41347,30 @@ export namespace Prisma {
   export type StockReceivingRelationFilter = {
     is?: StockReceivingWhereInput
     isNot?: StockReceivingWhereInput
+  }
+
+  export type StockReceivingPhotoCountOrderByAggregateInput = {
+    id?: SortOrder
+    receivingId?: SortOrder
+    photoPath?: SortOrder
+    fileName?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type StockReceivingPhotoMaxOrderByAggregateInput = {
+    id?: SortOrder
+    receivingId?: SortOrder
+    photoPath?: SortOrder
+    fileName?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type StockReceivingPhotoMinOrderByAggregateInput = {
+    id?: SortOrder
+    receivingId?: SortOrder
+    photoPath?: SortOrder
+    fileName?: SortOrder
+    createdAt?: SortOrder
   }
 
   export type StockReceivingItemCountOrderByAggregateInput = {
@@ -39375,11 +42775,25 @@ export namespace Prisma {
     connect?: StockReceivingItemWhereUniqueInput | StockReceivingItemWhereUniqueInput[]
   }
 
+  export type StockReceivingPhotoCreateNestedManyWithoutReceivingInput = {
+    create?: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput> | StockReceivingPhotoCreateWithoutReceivingInput[] | StockReceivingPhotoUncheckedCreateWithoutReceivingInput[]
+    connectOrCreate?: StockReceivingPhotoCreateOrConnectWithoutReceivingInput | StockReceivingPhotoCreateOrConnectWithoutReceivingInput[]
+    createMany?: StockReceivingPhotoCreateManyReceivingInputEnvelope
+    connect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+  }
+
   export type StockReceivingItemUncheckedCreateNestedManyWithoutReceivingInput = {
     create?: XOR<StockReceivingItemCreateWithoutReceivingInput, StockReceivingItemUncheckedCreateWithoutReceivingInput> | StockReceivingItemCreateWithoutReceivingInput[] | StockReceivingItemUncheckedCreateWithoutReceivingInput[]
     connectOrCreate?: StockReceivingItemCreateOrConnectWithoutReceivingInput | StockReceivingItemCreateOrConnectWithoutReceivingInput[]
     createMany?: StockReceivingItemCreateManyReceivingInputEnvelope
     connect?: StockReceivingItemWhereUniqueInput | StockReceivingItemWhereUniqueInput[]
+  }
+
+  export type StockReceivingPhotoUncheckedCreateNestedManyWithoutReceivingInput = {
+    create?: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput> | StockReceivingPhotoCreateWithoutReceivingInput[] | StockReceivingPhotoUncheckedCreateWithoutReceivingInput[]
+    connectOrCreate?: StockReceivingPhotoCreateOrConnectWithoutReceivingInput | StockReceivingPhotoCreateOrConnectWithoutReceivingInput[]
+    createMany?: StockReceivingPhotoCreateManyReceivingInputEnvelope
+    connect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
   }
 
   export type StockReceivingItemUpdateManyWithoutReceivingNestedInput = {
@@ -39396,6 +42810,20 @@ export namespace Prisma {
     deleteMany?: StockReceivingItemScalarWhereInput | StockReceivingItemScalarWhereInput[]
   }
 
+  export type StockReceivingPhotoUpdateManyWithoutReceivingNestedInput = {
+    create?: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput> | StockReceivingPhotoCreateWithoutReceivingInput[] | StockReceivingPhotoUncheckedCreateWithoutReceivingInput[]
+    connectOrCreate?: StockReceivingPhotoCreateOrConnectWithoutReceivingInput | StockReceivingPhotoCreateOrConnectWithoutReceivingInput[]
+    upsert?: StockReceivingPhotoUpsertWithWhereUniqueWithoutReceivingInput | StockReceivingPhotoUpsertWithWhereUniqueWithoutReceivingInput[]
+    createMany?: StockReceivingPhotoCreateManyReceivingInputEnvelope
+    set?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    disconnect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    delete?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    connect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    update?: StockReceivingPhotoUpdateWithWhereUniqueWithoutReceivingInput | StockReceivingPhotoUpdateWithWhereUniqueWithoutReceivingInput[]
+    updateMany?: StockReceivingPhotoUpdateManyWithWhereWithoutReceivingInput | StockReceivingPhotoUpdateManyWithWhereWithoutReceivingInput[]
+    deleteMany?: StockReceivingPhotoScalarWhereInput | StockReceivingPhotoScalarWhereInput[]
+  }
+
   export type StockReceivingItemUncheckedUpdateManyWithoutReceivingNestedInput = {
     create?: XOR<StockReceivingItemCreateWithoutReceivingInput, StockReceivingItemUncheckedCreateWithoutReceivingInput> | StockReceivingItemCreateWithoutReceivingInput[] | StockReceivingItemUncheckedCreateWithoutReceivingInput[]
     connectOrCreate?: StockReceivingItemCreateOrConnectWithoutReceivingInput | StockReceivingItemCreateOrConnectWithoutReceivingInput[]
@@ -39408,6 +42836,34 @@ export namespace Prisma {
     update?: StockReceivingItemUpdateWithWhereUniqueWithoutReceivingInput | StockReceivingItemUpdateWithWhereUniqueWithoutReceivingInput[]
     updateMany?: StockReceivingItemUpdateManyWithWhereWithoutReceivingInput | StockReceivingItemUpdateManyWithWhereWithoutReceivingInput[]
     deleteMany?: StockReceivingItemScalarWhereInput | StockReceivingItemScalarWhereInput[]
+  }
+
+  export type StockReceivingPhotoUncheckedUpdateManyWithoutReceivingNestedInput = {
+    create?: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput> | StockReceivingPhotoCreateWithoutReceivingInput[] | StockReceivingPhotoUncheckedCreateWithoutReceivingInput[]
+    connectOrCreate?: StockReceivingPhotoCreateOrConnectWithoutReceivingInput | StockReceivingPhotoCreateOrConnectWithoutReceivingInput[]
+    upsert?: StockReceivingPhotoUpsertWithWhereUniqueWithoutReceivingInput | StockReceivingPhotoUpsertWithWhereUniqueWithoutReceivingInput[]
+    createMany?: StockReceivingPhotoCreateManyReceivingInputEnvelope
+    set?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    disconnect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    delete?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    connect?: StockReceivingPhotoWhereUniqueInput | StockReceivingPhotoWhereUniqueInput[]
+    update?: StockReceivingPhotoUpdateWithWhereUniqueWithoutReceivingInput | StockReceivingPhotoUpdateWithWhereUniqueWithoutReceivingInput[]
+    updateMany?: StockReceivingPhotoUpdateManyWithWhereWithoutReceivingInput | StockReceivingPhotoUpdateManyWithWhereWithoutReceivingInput[]
+    deleteMany?: StockReceivingPhotoScalarWhereInput | StockReceivingPhotoScalarWhereInput[]
+  }
+
+  export type StockReceivingCreateNestedOneWithoutPhotosInput = {
+    create?: XOR<StockReceivingCreateWithoutPhotosInput, StockReceivingUncheckedCreateWithoutPhotosInput>
+    connectOrCreate?: StockReceivingCreateOrConnectWithoutPhotosInput
+    connect?: StockReceivingWhereUniqueInput
+  }
+
+  export type StockReceivingUpdateOneRequiredWithoutPhotosNestedInput = {
+    create?: XOR<StockReceivingCreateWithoutPhotosInput, StockReceivingUncheckedCreateWithoutPhotosInput>
+    connectOrCreate?: StockReceivingCreateOrConnectWithoutPhotosInput
+    upsert?: StockReceivingUpsertWithoutPhotosInput
+    connect?: StockReceivingWhereUniqueInput
+    update?: XOR<XOR<StockReceivingUpdateToOneWithWhereWithoutPhotosInput, StockReceivingUpdateWithoutPhotosInput>, StockReceivingUncheckedUpdateWithoutPhotosInput>
   }
 
   export type StockReceivingCreateNestedOneWithoutItemsInput = {
@@ -41132,6 +44588,29 @@ export namespace Prisma {
     data: StockReceivingItemCreateManyReceivingInput | StockReceivingItemCreateManyReceivingInput[]
   }
 
+  export type StockReceivingPhotoCreateWithoutReceivingInput = {
+    id?: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+  }
+
+  export type StockReceivingPhotoUncheckedCreateWithoutReceivingInput = {
+    id?: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+  }
+
+  export type StockReceivingPhotoCreateOrConnectWithoutReceivingInput = {
+    where: StockReceivingPhotoWhereUniqueInput
+    create: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput>
+  }
+
+  export type StockReceivingPhotoCreateManyReceivingInputEnvelope = {
+    data: StockReceivingPhotoCreateManyReceivingInput | StockReceivingPhotoCreateManyReceivingInput[]
+  }
+
   export type StockReceivingItemUpsertWithWhereUniqueWithoutReceivingInput = {
     where: StockReceivingItemWhereUniqueInput
     update: XOR<StockReceivingItemUpdateWithoutReceivingInput, StockReceivingItemUncheckedUpdateWithoutReceivingInput>
@@ -41165,6 +44644,117 @@ export namespace Prisma {
     notes?: StringNullableFilter<"StockReceivingItem"> | string | null
   }
 
+  export type StockReceivingPhotoUpsertWithWhereUniqueWithoutReceivingInput = {
+    where: StockReceivingPhotoWhereUniqueInput
+    update: XOR<StockReceivingPhotoUpdateWithoutReceivingInput, StockReceivingPhotoUncheckedUpdateWithoutReceivingInput>
+    create: XOR<StockReceivingPhotoCreateWithoutReceivingInput, StockReceivingPhotoUncheckedCreateWithoutReceivingInput>
+  }
+
+  export type StockReceivingPhotoUpdateWithWhereUniqueWithoutReceivingInput = {
+    where: StockReceivingPhotoWhereUniqueInput
+    data: XOR<StockReceivingPhotoUpdateWithoutReceivingInput, StockReceivingPhotoUncheckedUpdateWithoutReceivingInput>
+  }
+
+  export type StockReceivingPhotoUpdateManyWithWhereWithoutReceivingInput = {
+    where: StockReceivingPhotoScalarWhereInput
+    data: XOR<StockReceivingPhotoUpdateManyMutationInput, StockReceivingPhotoUncheckedUpdateManyWithoutReceivingInput>
+  }
+
+  export type StockReceivingPhotoScalarWhereInput = {
+    AND?: StockReceivingPhotoScalarWhereInput | StockReceivingPhotoScalarWhereInput[]
+    OR?: StockReceivingPhotoScalarWhereInput[]
+    NOT?: StockReceivingPhotoScalarWhereInput | StockReceivingPhotoScalarWhereInput[]
+    id?: StringFilter<"StockReceivingPhoto"> | string
+    receivingId?: StringFilter<"StockReceivingPhoto"> | string
+    photoPath?: StringFilter<"StockReceivingPhoto"> | string
+    fileName?: StringNullableFilter<"StockReceivingPhoto"> | string | null
+    createdAt?: DateTimeFilter<"StockReceivingPhoto"> | Date | string
+  }
+
+  export type StockReceivingCreateWithoutPhotosInput = {
+    id: string
+    poNumber: string
+    bodegaOrderId?: string | null
+    truckPlate: string
+    driverInfo?: string | null
+    receiverName: string
+    checkerName: string
+    arrivalDate: Date | string
+    status?: string
+    totalReceivedValue?: Decimal | DecimalJsLike | number | string
+    receiptPhotoPath?: string | null
+    remarks?: string | null
+    createdAt?: Date | string
+    items?: StockReceivingItemCreateNestedManyWithoutReceivingInput
+  }
+
+  export type StockReceivingUncheckedCreateWithoutPhotosInput = {
+    id: string
+    poNumber: string
+    bodegaOrderId?: string | null
+    truckPlate: string
+    driverInfo?: string | null
+    receiverName: string
+    checkerName: string
+    arrivalDate: Date | string
+    status?: string
+    totalReceivedValue?: Decimal | DecimalJsLike | number | string
+    receiptPhotoPath?: string | null
+    remarks?: string | null
+    createdAt?: Date | string
+    items?: StockReceivingItemUncheckedCreateNestedManyWithoutReceivingInput
+  }
+
+  export type StockReceivingCreateOrConnectWithoutPhotosInput = {
+    where: StockReceivingWhereUniqueInput
+    create: XOR<StockReceivingCreateWithoutPhotosInput, StockReceivingUncheckedCreateWithoutPhotosInput>
+  }
+
+  export type StockReceivingUpsertWithoutPhotosInput = {
+    update: XOR<StockReceivingUpdateWithoutPhotosInput, StockReceivingUncheckedUpdateWithoutPhotosInput>
+    create: XOR<StockReceivingCreateWithoutPhotosInput, StockReceivingUncheckedCreateWithoutPhotosInput>
+    where?: StockReceivingWhereInput
+  }
+
+  export type StockReceivingUpdateToOneWithWhereWithoutPhotosInput = {
+    where?: StockReceivingWhereInput
+    data: XOR<StockReceivingUpdateWithoutPhotosInput, StockReceivingUncheckedUpdateWithoutPhotosInput>
+  }
+
+  export type StockReceivingUpdateWithoutPhotosInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    poNumber?: StringFieldUpdateOperationsInput | string
+    bodegaOrderId?: NullableStringFieldUpdateOperationsInput | string | null
+    truckPlate?: StringFieldUpdateOperationsInput | string
+    driverInfo?: NullableStringFieldUpdateOperationsInput | string | null
+    receiverName?: StringFieldUpdateOperationsInput | string
+    checkerName?: StringFieldUpdateOperationsInput | string
+    arrivalDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: StringFieldUpdateOperationsInput | string
+    totalReceivedValue?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    receiptPhotoPath?: NullableStringFieldUpdateOperationsInput | string | null
+    remarks?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    items?: StockReceivingItemUpdateManyWithoutReceivingNestedInput
+  }
+
+  export type StockReceivingUncheckedUpdateWithoutPhotosInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    poNumber?: StringFieldUpdateOperationsInput | string
+    bodegaOrderId?: NullableStringFieldUpdateOperationsInput | string | null
+    truckPlate?: StringFieldUpdateOperationsInput | string
+    driverInfo?: NullableStringFieldUpdateOperationsInput | string | null
+    receiverName?: StringFieldUpdateOperationsInput | string
+    checkerName?: StringFieldUpdateOperationsInput | string
+    arrivalDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: StringFieldUpdateOperationsInput | string
+    totalReceivedValue?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    receiptPhotoPath?: NullableStringFieldUpdateOperationsInput | string | null
+    remarks?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    items?: StockReceivingItemUncheckedUpdateManyWithoutReceivingNestedInput
+  }
+
   export type StockReceivingCreateWithoutItemsInput = {
     id: string
     poNumber: string
@@ -41179,6 +44769,7 @@ export namespace Prisma {
     receiptPhotoPath?: string | null
     remarks?: string | null
     createdAt?: Date | string
+    photos?: StockReceivingPhotoCreateNestedManyWithoutReceivingInput
   }
 
   export type StockReceivingUncheckedCreateWithoutItemsInput = {
@@ -41195,6 +44786,7 @@ export namespace Prisma {
     receiptPhotoPath?: string | null
     remarks?: string | null
     createdAt?: Date | string
+    photos?: StockReceivingPhotoUncheckedCreateNestedManyWithoutReceivingInput
   }
 
   export type StockReceivingCreateOrConnectWithoutItemsInput = {
@@ -41227,6 +44819,7 @@ export namespace Prisma {
     receiptPhotoPath?: NullableStringFieldUpdateOperationsInput | string | null
     remarks?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    photos?: StockReceivingPhotoUpdateManyWithoutReceivingNestedInput
   }
 
   export type StockReceivingUncheckedUpdateWithoutItemsInput = {
@@ -41243,6 +44836,7 @@ export namespace Prisma {
     receiptPhotoPath?: NullableStringFieldUpdateOperationsInput | string | null
     remarks?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    photos?: StockReceivingPhotoUncheckedUpdateManyWithoutReceivingNestedInput
   }
 
   export type DeliveryStopCreateWithoutDeliveryRunInput = {
@@ -42761,6 +46355,13 @@ export namespace Prisma {
     notes?: string | null
   }
 
+  export type StockReceivingPhotoCreateManyReceivingInput = {
+    id?: string
+    photoPath: string
+    fileName?: string | null
+    createdAt?: Date | string
+  }
+
   export type StockReceivingItemUpdateWithoutReceivingInput = {
     id?: StringFieldUpdateOperationsInput | string
     productId?: StringFieldUpdateOperationsInput | string
@@ -42798,6 +46399,27 @@ export namespace Prisma {
     missingQty?: IntFieldUpdateOperationsInput | number
     unitPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type StockReceivingPhotoUpdateWithoutReceivingInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StockReceivingPhotoUncheckedUpdateWithoutReceivingInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StockReceivingPhotoUncheckedUpdateManyWithoutReceivingInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    photoPath?: StringFieldUpdateOperationsInput | string
+    fileName?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type DeliveryStopCreateManyDeliveryRunInput = {
@@ -43054,6 +46676,14 @@ export namespace Prisma {
      */
     export type UserArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = UserDefaultArgs<ExtArgs>
     /**
+     * @deprecated Use ProductCategoryDefaultArgs instead
+     */
+    export type ProductCategoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductCategoryDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use ProductFlavorDefaultArgs instead
+     */
+    export type ProductFlavorArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductFlavorDefaultArgs<ExtArgs>
+    /**
      * @deprecated Use ProductDefaultArgs instead
      */
     export type ProductArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductDefaultArgs<ExtArgs>
@@ -43093,6 +46723,10 @@ export namespace Prisma {
      * @deprecated Use StockReceivingDefaultArgs instead
      */
     export type StockReceivingArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = StockReceivingDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use StockReceivingPhotoDefaultArgs instead
+     */
+    export type StockReceivingPhotoArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = StockReceivingPhotoDefaultArgs<ExtArgs>
     /**
      * @deprecated Use StockReceivingItemDefaultArgs instead
      */

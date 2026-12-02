@@ -29,6 +29,26 @@ model User {
   @@map("user")
 }
 
+model ProductCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("productcategory")
+}
+
+model ProductFlavor {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, category])
+  @@map("productflavor")
+}
+
 model Product {
   id              String   @id // e.g. "COR-001"
   sku             String?  @unique
@@ -211,6 +231,18 @@ model StockReceiving {
   remarks            String?
   createdAt          DateTime             @default(now())
   items              StockReceivingItem[]
+  photos             StockReceivingPhoto[]
+}
+
+model StockReceivingPhoto {
+  id          String         @id @default(cuid())
+  receivingId String
+  photoPath   String
+  fileName    String?
+  createdAt   DateTime       @default(now())
+  receiving   StockReceiving @relation(fields: [receivingId], references: [id], onDelete: Cascade)
+
+  @@index([receivingId])
 }
 
 model StockReceivingItem {

@@ -29,18 +29,33 @@ export function serializeReceiptPhotoPaths(paths: string[]): string | null {
   return JSON.stringify(cleaned);
 }
 
+function isAllowedPhotoUrl(url: string): boolean {
+  return url.startsWith('/uploads/')
+    || /^https?:\/\//i.test(url)
+    || url.startsWith('data:image/')
+    || url.startsWith('data:application/pdf');
+}
+
 // GET /api/stock-receiving
 router.get('/', authenticateToken, async (_req, res: Response) => {
   try {
     const records = await prisma.stockReceiving.findMany({
-      include: { items: true },
+      include: {
+        items: true,
+        photos: { orderBy: { createdAt: 'asc' } },
+      },
       orderBy: { arrivalDate: 'desc' },
     });
     res.json(
-      records.map((record) => ({
-        ...record,
-        receiptPhotoPaths: parseReceiptPhotoPaths(record.receiptPhotoPath),
-      })),
+      records.map((record) => {
+        const tablePhotos = (record.photos || []).map((p) => p.photoPath);
+        const fallbackPhotos = parseReceiptPhotoPaths(record.receiptPhotoPath);
+        const merged = [...new Set([...tablePhotos, ...fallbackPhotos])];
+        return {
+          ...record,
+          receiptPhotoPaths: merged,
+        };
+      }),
     );
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -54,7 +69,7 @@ router.post('/upload', authenticateToken, upload.single('file'), async (req: Aut
       return res.status(400).json({ error: 'Choose an image or PDF receipt file to upload.' });
     }
     const url = await storeUploadedFile(req.file);
-    res.status(201).json({ url });
+    res.status(201).json({ url, fileName: req.file.originalname });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -79,7 +94,7 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
     if (filesMap?.receiptPhotos) uploadedFiles.push(...filesMap.receiptPhotos);
     if (filesMap?.receiptPhoto) uploadedFiles.push(...filesMap.receiptPhoto);
 
-    let preUploadedUrls: string[] = [];
+    let preUploadedUrls: { photoPath: string; fileName: string | null }[] = [];
     if (req.body.receiptPhotoUrls !== undefined) {
       let rawUrls = req.body.receiptPhotoUrls;
       if (typeof rawUrls === 'string') {
@@ -93,9 +108,14 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
         return res.status(400).json({ error: 'Invalid receipt photo URLs list.' });
       }
       preUploadedUrls = rawUrls
-        .filter((u): u is string => typeof u === 'string')
-        .map((u) => u.trim())
-        .filter((u) => u.startsWith('/uploads/') || /^https?:\/\//i.test(u));
+        .map((entry) => {
+          if (typeof entry === 'string') return { photoPath: entry.trim(), fileName: null };
+          if (entry && typeof entry === 'object' && typeof entry.url === 'string') {
+            return { photoPath: entry.url.trim(), fileName: typeof entry.fileName === 'string' ? entry.fileName : null };
+          }
+          return null;
+        })
+        .filter((entry): entry is { photoPath: string; fileName: string | null } => Boolean(entry && isAllowedPhotoUrl(entry.photoPath)));
     }
 
     if (uploadedFiles.length === 0 && preUploadedUrls.length === 0) {
@@ -115,8 +135,14 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
     if (!Number.isFinite(receivedDate.getTime())) return res.status(400).json({ error: 'Enter a valid date and time received.' });
     const receivingId = `RCV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-    const storedFromFiles = await Promise.all(uploadedFiles.map((file) => storeUploadedFile(file)));
-    const photoPaths = [...preUploadedUrls, ...storedFromFiles];
+    const storedFromFiles = await Promise.all(
+      uploadedFiles.map(async (file) => ({
+        photoPath: await storeUploadedFile(file),
+        fileName: file.originalname || null,
+      })),
+    );
+    const allPhotos = [...preUploadedUrls, ...storedFromFiles];
+    const photoPaths = allPhotos.map((p) => p.photoPath);
     const serializedPhotoPath = serializeReceiptPhotoPaths(photoPaths);
 
     const record = await prisma.$transaction(async tx => {
@@ -136,11 +162,13 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
         if (goodQty + damagedQty + enteredMissing <= 0) {
           throw new Error(`Enter a received, damaged, or missing quantity for ${product.name}.`);
         }
-        const expectedQty = enteredExpected || goodQty + damagedQty + enteredMissing;
-        const missingQty = Math.max(enteredMissing, expectedQty - goodQty - damagedQty);
-        if (goodQty + damagedQty + missingQty > expectedQty) {
-          throw new Error(`Received quantities exceed expected quantity for ${product.name}.`);
-        }
+        const totalPhysicalAndMissing = goodQty + damagedQty + enteredMissing;
+        const expectedQty = enteredExpected > 0
+          ? Math.max(enteredExpected, totalPhysicalAndMissing)
+          : totalPhysicalAndMissing;
+        const missingQty = enteredExpected > 0
+          ? Math.max(enteredMissing, Math.max(0, enteredExpected - goodQty - damagedQty))
+          : enteredMissing;
         const unitPrice = Number(product.dealerPrice) || Number(product.sellingPrice);
         totalReceivedValue += goodQty * unitPrice;
         receiveItems.push({
@@ -220,8 +248,14 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
           receiptPhotoPath: serializedPhotoPath,
           remarks: remarks || null,
           items: { create: receiveItems },
+          photos: {
+            create: allPhotos.map((p) => ({
+              photoPath: p.photoPath,
+              fileName: p.fileName,
+            })),
+          },
         },
-        include: { items: true },
+        include: { items: true, photos: { orderBy: { createdAt: 'asc' } } },
       });
       if (ledgerEntries.length) await tx.inventoryLedger.createMany({ data: ledgerEntries });
       if (discrepancies.length) await tx.boDiscrepancy.createMany({ data: discrepancies });

@@ -36,6 +36,15 @@ async function main() {
     },
   });
 
+  const categories = [...new Set(CATALOG_PRODUCTS.map((p) => p.category))];
+  for (const name of categories) {
+    await prisma.productCategory.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
+  }
+
   for (const product of CATALOG_PRODUCTS) {
     await prisma.product.upsert({
       where: { id: product.id },

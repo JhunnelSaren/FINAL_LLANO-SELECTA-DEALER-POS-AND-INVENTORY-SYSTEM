@@ -70,13 +70,28 @@ function BookingsTab() {
     }
   }, [fArea, fStatus, fSearch]);
 
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const r = await apiRequest<any>('/products');
+      setProducts(Array.isArray(r) ? r : r.products || []);
+    } catch (e: any) {
+      showToast(e.message, 'error');
+    }
+  }, [showToast]);
+
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => {
     Promise.all([
-      apiRequest<any>('/products').then(r => setProducts(Array.isArray(r) ? r : r.products || [])),
+      refreshCatalog(),
       apiRequest<any>('/customers').then(r => setCustomers(Array.isArray(r) ? r : r.customers || [])),
     ]).catch((e: any) => showToast(e.message, 'error'));
-  }, [showToast]);
+  }, [refreshCatalog, showToast]);
+
+  useEffect(() => {
+    const onCatalogUpdated = () => { void refreshCatalog(); };
+    window.addEventListener('llano:catalog-updated', onCatalogUpdated);
+    return () => window.removeEventListener('llano:catalog-updated', onCatalogUpdated);
+  }, [refreshCatalog]);
 
   const handleSubmitBooking = async () => {
     if (submissionLock.current) return;
@@ -165,6 +180,7 @@ function BookingsTab() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button onClick={() => {
+          void refreshCatalog();
           setFormBookingDate(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
           setFormArea('');
           setFormCustomerId('');
@@ -287,6 +303,7 @@ function StockReceivingTab() {
   const [submitting, setSubmitting] = useState(false);
   const [poNumber, setPoNumber] = useState('');
   const [truckPlate, setTruckPlate] = useState('');
+  const [driverInfo, setDriverInfo] = useState('');
   const [receiverName, setReceiverName] = useState('');
   const [checkerName, setCheckerName] = useState('');
   const [receivedAt, setReceivedAt] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
@@ -299,6 +316,13 @@ function StockReceivingTab() {
   const [addQty, setAddQty] = useState<number | string>(1);
   const [items, setItems] = useState<{ productId: string; expectedQty: number; receivedGoodQty: number; damagedMeltedQty: number; missingQty: number; notes: string }[]>([]);
 
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const catalog = await apiRequest<any>('/products');
+      setProducts(Array.isArray(catalog) ? catalog : catalog.products || []);
+    } catch (e: any) { showToast(e.message, 'error'); }
+  }, [showToast]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -309,6 +333,12 @@ function StockReceivingTab() {
     finally { setLoading(false); }
   }, [showToast]);
   useEffect(() => { loadData(); }, [loadData]);
+
+  useEffect(() => {
+    const onCatalogUpdated = () => { void refreshCatalog(); };
+    window.addEventListener('llano:catalog-updated', onCatalogUpdated);
+    return () => window.removeEventListener('llano:catalog-updated', onCatalogUpdated);
+  }, [refreshCatalog]);
 
   useEffect(() => {
     const nextPreviews = receiptPhotos.map((file) => ({
@@ -348,7 +378,7 @@ function StockReceivingTab() {
     if (!productId || items.some(item => item.productId === productId)) return;
     const parsedQty = qtyOverride !== undefined ? qtyOverride : Number(addQty);
     const qty = Number.isInteger(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-    setItems([...items, { productId, expectedQty: qty, receivedGoodQty: qty, damagedMeltedQty: 0, missingQty: 0, notes: '' }]);
+    setItems([...items, { productId, expectedQty: 0, receivedGoodQty: qty, damagedMeltedQty: 0, missingQty: 0, notes: '' }]);
     setSelectedProductId('');
     setAddQty(1);
   };
@@ -371,17 +401,18 @@ function StockReceivingTab() {
     }
     setSubmitting(true);
     try {
-      const uploadedUrls: string[] = [];
+      const uploadedUrls: { url: string; fileName?: string }[] = [];
       for (const file of receiptPhotos) {
         const uploadBody = new FormData();
         uploadBody.append('file', file);
-        const uploaded = await apiRequest<{ url: string }>('/receiving/upload', { method: 'POST', body: uploadBody });
-        uploadedUrls.push(uploaded.url);
+        const uploaded = await apiRequest<{ url: string; fileName?: string }>('/receiving/upload', { method: 'POST', body: uploadBody });
+        uploadedUrls.push({ url: uploaded.url, fileName: uploaded.fileName || file.name });
       }
 
       const body = new FormData();
       body.append('poNumber', poNumber.trim());
       body.append('truckPlate', truckPlate.trim());
+      body.append('driverInfo', driverInfo.trim());
       body.append('receiverName', receiverName.trim());
       body.append('checkerName', checkerName.trim());
       body.append('arrivalDate', new Date(receivedAt).toISOString());
@@ -394,6 +425,7 @@ function StockReceivingTab() {
       setShowForm(false);
       setPoNumber('');
       setTruckPlate('');
+      setDriverInfo('');
       setReceiverName('');
       setCheckerName('');
       setNotes('');
@@ -408,16 +440,20 @@ function StockReceivingTab() {
   };
 
   return <div className="space-y-4">
-    <div className="flex justify-between items-center"><h3 className="text-sm font-semibold text-slate-600">{records.length} stock receipt(s)</h3><button onClick={() => setShowForm(true)} className="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-rose-700 flex items-center gap-2"><Plus className="h-4 w-4" />Receive Freezer Van Stock</button></div>
-    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Receipts</th></tr></thead><tbody>{loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => {
+    <div className="flex justify-between items-center"><h3 className="text-sm font-semibold text-slate-600">{records.length} stock receipt(s)</h3><button onClick={() => { void refreshCatalog(); setShowForm(true); }} className="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-rose-700 flex items-center gap-2"><Plus className="h-4 w-4" />Receive Freezer Van Stock</button></div>
+    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Items</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Status</th><th className="text-center px-4 py-3">Receipts</th></tr></thead><tbody>{loading ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => {
       const photos = parseReceiptPhotos(record);
+      const itemLines = record.items || [];
+      const totalUnits = itemLines.reduce((sum, item) => sum + (Number(item.receivedGoodQty) || 0), 0);
       return (
         <tr key={record.id} className="border-b hover:bg-slate-50">
           <td className="px-4 py-3 font-medium text-rose-700">{record.poNumber}</td>
           <td className="px-4 py-3">{formatDate(record.arrivalDate)} {new Date(record.arrivalDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
           <td className="px-4 py-3">{record.truckPlate}</td>
           <td className="px-4 py-3">{record.receiverName}</td>
+          <td className="px-4 py-3 text-right">{itemLines.length} ({totalUnits} pcs)</td>
           <td className="px-4 py-3 text-right font-semibold">{formatPeso(record.totalReceivedValue)}</td>
+          <td className="px-4 py-3 text-center"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(record.status || 'Verified')}`}>{record.status || 'Verified'}</span></td>
           <td className="px-4 py-3 text-center">
             {photos.length > 0 ? (
               <button type="button" onClick={() => setPreviewRecord(record)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition">
@@ -442,7 +478,7 @@ function StockReceivingTab() {
           </div>
           <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             {parseReceiptPhotos(previewRecord).map((url, idx) => {
-              const isPdf = url.toLowerCase().includes('.pdf');
+              const isPdf = url.toLowerCase().includes('.pdf') || url.toLowerCase().startsWith('data:application/pdf');
               return (
                 <div key={`${url}-${idx}`} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
                   {isPdf ? (

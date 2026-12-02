@@ -137,6 +137,21 @@ exports.Prisma.UserScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.ProductCategoryScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ProductFlavorScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  category: 'category',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.ProductScalarFieldEnum = {
   id: 'id',
   sku: 'sku',
@@ -298,6 +313,14 @@ exports.Prisma.StockReceivingScalarFieldEnum = {
   totalReceivedValue: 'totalReceivedValue',
   receiptPhotoPath: 'receiptPhotoPath',
   remarks: 'remarks',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.StockReceivingPhotoScalarFieldEnum = {
+  id: 'id',
+  receivingId: 'receivingId',
+  photoPath: 'photoPath',
+  fileName: 'fileName',
   createdAt: 'createdAt'
 };
 
@@ -556,6 +579,8 @@ exports.Prisma.NullsOrder = {
 
 exports.Prisma.ModelName = {
   User: 'User',
+  ProductCategory: 'ProductCategory',
+  ProductFlavor: 'ProductFlavor',
   Product: 'Product',
   Customer: 'Customer',
   Freezer: 'Freezer',
@@ -566,6 +591,7 @@ exports.Prisma.ModelName = {
   BodegaOrder: 'BodegaOrder',
   BodegaOrderItem: 'BodegaOrderItem',
   StockReceiving: 'StockReceiving',
+  StockReceivingPhoto: 'StockReceivingPhoto',
   StockReceivingItem: 'StockReceivingItem',
   DeliveryRun: 'DeliveryRun',
   DeliveryStop: 'DeliveryStop',

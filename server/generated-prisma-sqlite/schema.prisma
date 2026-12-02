@@ -29,6 +29,26 @@ model User {
   @@map("user")
 }
 
+model ProductCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("productcategory")
+}
+
+model ProductFlavor {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, category])
+  @@map("productflavor")
+}
+
 model Product {
   id              String   @id // e.g. "COR-001"
   sku             String?  @unique
@@ -197,7 +217,7 @@ model BodegaOrderItem {
 }
 
 model StockReceiving {
-  id                 String               @id // e.g. "RCV-2026-001"
+  id                 String                @id // e.g. "RCV-2026-001"
   poNumber           String // Supplier PO / Bodega order reference
   bodegaOrderId      String?
   truckPlate         String
@@ -205,12 +225,24 @@ model StockReceiving {
   receiverName       String
   checkerName        String
   arrivalDate        DateTime
-  status             String               @default("Completed") // "Completed", "Discrepancy Found"
-  totalReceivedValue Decimal              @default(0.0)
+  status             String                @default("Completed") // "Completed", "Discrepancy Found"
+  totalReceivedValue Decimal               @default(0.0)
   receiptPhotoPath   String?
   remarks            String?
-  createdAt          DateTime             @default(now())
+  createdAt          DateTime              @default(now())
   items              StockReceivingItem[]
+  photos             StockReceivingPhoto[]
+}
+
+model StockReceivingPhoto {
+  id          String         @id @default(cuid())
+  receivingId String
+  photoPath   String
+  fileName    String?
+  createdAt   DateTime       @default(now())
+  receiving   StockReceiving @relation(fields: [receivingId], references: [id], onDelete: Cascade)
+
+  @@index([receivingId])
 }
 
 model StockReceivingItem {

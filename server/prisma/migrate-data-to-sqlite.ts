@@ -28,6 +28,7 @@ async function migrateData() {
 
     const models: { name: string; key: keyof typeof mysql }[] = [
       { name: 'User', key: 'user' as any },
+      { name: 'ProductCategory', key: 'productCategory' as any },
       { name: 'Product', key: 'product' as any },
       { name: 'Customer', key: 'customer' as any },
       { name: 'Freezer', key: 'freezer' as any },
@@ -39,6 +40,7 @@ async function migrateData() {
       { name: 'BodegaOrderItem', key: 'bodegaOrderItem' as any },
       { name: 'StockReceiving', key: 'stockReceiving' as any },
       { name: 'StockReceivingItem', key: 'stockReceivingItem' as any },
+      { name: 'StockReceivingPhoto', key: 'stockReceivingPhoto' as any },
       { name: 'DeliveryRun', key: 'deliveryRun' as any },
       { name: 'DeliveryStop', key: 'deliveryStop' as any },
       { name: 'DeliveryItem', key: 'deliveryItem' as any },
