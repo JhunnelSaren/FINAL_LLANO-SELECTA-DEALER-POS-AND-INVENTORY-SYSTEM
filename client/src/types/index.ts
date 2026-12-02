@@ -147,6 +147,7 @@ export interface StockReceiving {
   status: string;
   totalReceivedValue: number;
   receiptPhotoPath?: string | null;
+  receiptPhotoPaths?: string[];
   remarks?: string | null;
   items: StockReceivingItem[];
 }

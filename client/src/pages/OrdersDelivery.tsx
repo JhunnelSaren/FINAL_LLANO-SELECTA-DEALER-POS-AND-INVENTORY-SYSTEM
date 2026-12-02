@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ClipboardList, Package, Truck, Plus, Download, Search, X, Loader2 } from 'lucide-react';
+import { ClipboardList, Package, Truck, Plus, Download, Search, X, Loader2, Upload, Image as ImageIcon, AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/Toast';
 import { apiRequest, getAuthToken } from '../utils/api';
@@ -214,8 +214,10 @@ function BookingsTab() {
                   <tbody>{formItems.map((item, idx) => {
                     const prod = products.find(p => p.id === item.productId);
                     const price = prod?.sellingPrice || 0;
+                    const availableStock = prod ? Math.max(0, (prod.stock ?? 0) - (prod.reservedStock ?? 0)) : 0;
+                    const isShortOnStock = Boolean(prod && (availableStock <= 0 || item.quantity > availableStock));
                     return (<tr key={idx} className="border-b">
-                      <td className="px-3 py-2"><select value={item.category} onChange={e => { const ni = [...formItems]; ni[idx] = { ...ni[idx], category: e.target.value, productId: "" }; setFormItems(ni); }} className="w-full border rounded px-2 py-1 text-sm"><option value="">Select category</option>{[...new Set(products.map(p => p.category))].sort().map(category => <option key={category}>{category}</option>)}</select></td><td className="px-3 py-2"><select value={item.productId} onChange={e => { const ni = [...formItems]; ni[idx].productId = e.target.value; setFormItems(ni); }} className="w-full border rounded px-2 py-1 text-sm" disabled={!item.category}><option value="">Select flavor</option>{products.filter(p => p.category === item.category && p.isActive !== false).map(p => <option key={p.id} value={p.id}>{p.flavor || p.name} ({p.sku})</option>)}</select></td>
+                      <td className="px-3 py-2"><select value={item.category} onChange={e => { const ni = [...formItems]; ni[idx] = { ...ni[idx], category: e.target.value, productId: "" }; setFormItems(ni); }} className="w-full border rounded px-2 py-1 text-sm"><option value="">Select category</option>{[...new Set(products.filter(p => p.isActive !== false).map(p => p.category))].sort().map(category => <option key={category}>{category}</option>)}</select></td><td className="px-3 py-2"><select value={item.productId} onChange={e => { const ni = [...formItems]; ni[idx].productId = e.target.value; setFormItems(ni); }} className="w-full border rounded px-2 py-1 text-sm" disabled={!item.category}><option value="">Select flavor</option>{products.filter(p => p.category === item.category && p.isActive !== false).map(p => <option key={p.id} value={p.id}>{p.flavor || p.name} ({p.sku})</option>)}</select>{isShortOnStock && <p className="mt-1 text-[11px] text-amber-700">Stock available: {availableStock} — booking allowed; receive stock before dispatch.</p>}</td>
                       <td className="px-3 py-2"><input type="number" min={1} step={1} value={item.quantity} onChange={e => { const ni = [...formItems]; ni[idx].quantity = e.target.value === '' ? 0 : Number(e.target.value); setFormItems(ni); }} className="w-full border rounded px-2 py-1 text-sm text-right" /></td>
                       <td className="px-3 py-2 text-right text-slate-600">{formatPeso(price)}</td>
                       <td className="px-3 py-2 text-right font-semibold">{formatPeso(price * item.quantity)}</td>
@@ -256,7 +258,26 @@ function BookingsTab() {
   );
 }
 
-// â”€â”€â”€ BODEGA ORDER TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function parseReceiptPhotos(record: StockReceiving): string[] {
+  if (Array.isArray(record.receiptPhotoPaths) && record.receiptPhotoPaths.length > 0) {
+    return record.receiptPhotoPaths;
+  }
+  const raw = record.receiptPhotoPath?.trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+      }
+    } catch {
+      // Fallback to single path
+    }
+  }
+  return [raw];
+}
+
+// ─── STOCK RECEIVING TAB ─────────────────────────────────────────────────────
 function StockReceivingTab() {
   const { showToast } = useToast();
   const [records, setRecords] = useState<StockReceiving[]>([]);
@@ -269,8 +290,13 @@ function StockReceivingTab() {
   const [receiverName, setReceiverName] = useState('');
   const [checkerName, setCheckerName] = useState('');
   const [receivedAt, setReceivedAt] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
-  const [receiptPhoto, setReceiptPhoto] = useState<File | null>(null);
+  const [receiptPhotos, setReceiptPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<{ file: File; previewUrl: string }[]>([]);
+  const [previewRecord, setPreviewRecord] = useState<StockReceiving | null>(null);
   const [notes, setNotes] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [addQty, setAddQty] = useState<number | string>(1);
   const [items, setItems] = useState<{ productId: string; expectedQty: number; receivedGoodQty: number; damagedMeltedQty: number; missingQty: number; notes: string }[]>([]);
 
   const loadData = useCallback(async () => {
@@ -284,28 +310,98 @@ function StockReceivingTab() {
   }, [showToast]);
   useEffect(() => { loadData(); }, [loadData]);
 
-  const addProduct = (productId: string) => {
-    if (!productId || items.some(item => item.productId === productId)) return;
-    setItems([...items, { productId, expectedQty: 0, receivedGoodQty: 0, damagedMeltedQty: 0, missingQty: 0, notes: '' }]);
+  useEffect(() => {
+    const nextPreviews = receiptPhotos.map((file) => ({
+      file,
+      previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : '',
+    }));
+    setPhotoPreviews(nextPreviews);
+    return () => {
+      nextPreviews.forEach((entry) => {
+        if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
+      });
+    };
+  }, [receiptPhotos]);
+
+  const activeProducts = products.filter(p => p.isActive !== false);
+  const availableCategories = [...new Set(activeProducts.map(p => p.category).filter(Boolean))].sort();
+  const selectableProducts = activeProducts.filter(
+    product => !items.some(item => item.productId === product.id)
+      && (selectedCategory === 'ALL' || product.category === selectedCategory),
+  );
+
+  const handleAddFiles = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    setReceiptPhotos(current => {
+      const seen = new Set(current.map(f => `${f.name}:${f.size}:${f.lastModified}`));
+      const uniqueNew = incoming.filter(f => !seen.has(`${f.name}:${f.size}:${f.lastModified}`));
+      return [...current, ...uniqueNew];
+    });
   };
 
+  const removePhotoAt = (index: number) => {
+    setReceiptPhotos(current => current.filter((_, idx) => idx !== index));
+  };
+
+  const addProductWithQty = (productId: string, qtyOverride?: number) => {
+    if (!productId || items.some(item => item.productId === productId)) return;
+    const parsedQty = qtyOverride !== undefined ? qtyOverride : Number(addQty);
+    const qty = Number.isInteger(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    setItems([...items, { productId, expectedQty: qty, receivedGoodQty: qty, damagedMeltedQty: 0, missingQty: 0, notes: '' }]);
+    setSelectedProductId('');
+    setAddQty(1);
+  };
+
+  const totalGoodUnits = items.reduce((sum, item) => sum + (Number(item.receivedGoodQty) || 0), 0);
+  const totalEstimatedValue = items.reduce((sum, item) => {
+    const prod = products.find(p => p.id === item.productId);
+    const unitCost = prod ? (Number(prod.dealerPrice) || Number(prod.sellingPrice) || 0) : 0;
+    return sum + (Number(item.receivedGoodQty) || 0) * unitCost;
+  }, 0);
+
   const handleSubmit = async () => {
-    if (!poNumber.trim() || !truckPlate.trim() || !receiptPhoto) { showToast('Enter the receipt reference and van details, and attach a photo of the receipt.', 'warning'); return; }
-    if (!items.length || items.some(item => item.receivedGoodQty + item.damagedMeltedQty + item.missingQty <= 0)) { showToast('Add products and enter the quantities received.', 'warning'); return; }
+    if (!poNumber.trim() || !truckPlate.trim() || receiptPhotos.length === 0) {
+      showToast('Enter the receipt reference and van details, and attach at least one receipt photo.', 'warning');
+      return;
+    }
+    if (!items.length || items.some(item => item.receivedGoodQty + item.damagedMeltedQty + item.missingQty <= 0)) {
+      showToast('Add products and enter the quantities received.', 'warning');
+      return;
+    }
     setSubmitting(true);
-    const body = new FormData();
-    body.append('poNumber', poNumber.trim());
-    body.append('truckPlate', truckPlate.trim());
-    body.append('receiverName', receiverName.trim());
-    body.append('checkerName', checkerName.trim());
-    body.append('arrivalDate', new Date(receivedAt).toISOString());
-    body.append('remarks', notes);
-    body.append('items', JSON.stringify(items));
-    body.append('receiptPhoto', receiptPhoto);
     try {
+      const uploadedUrls: string[] = [];
+      for (const file of receiptPhotos) {
+        const uploadBody = new FormData();
+        uploadBody.append('file', file);
+        const uploaded = await apiRequest<{ url: string }>('/receiving/upload', { method: 'POST', body: uploadBody });
+        uploadedUrls.push(uploaded.url);
+      }
+
+      const body = new FormData();
+      body.append('poNumber', poNumber.trim());
+      body.append('truckPlate', truckPlate.trim());
+      body.append('receiverName', receiverName.trim());
+      body.append('checkerName', checkerName.trim());
+      body.append('arrivalDate', new Date(receivedAt).toISOString());
+      body.append('remarks', notes);
+      body.append('items', JSON.stringify(items));
+      body.append('receiptPhotoUrls', JSON.stringify(uploadedUrls));
+
       await apiRequest('/receiving', { method: 'POST', body });
       showToast('Stock received and added to inventory.');
-      setShowForm(false); setPoNumber(''); setTruckPlate(''); setReceiverName(''); setCheckerName(''); setNotes(''); setItems([]); setReceiptPhoto(null);
+      setShowForm(false);
+      setPoNumber('');
+      setTruckPlate('');
+      setReceiverName('');
+      setCheckerName('');
+      setNotes('');
+      setItems([]);
+      setReceiptPhotos([]);
+      setSelectedCategory('ALL');
+      setSelectedProductId('');
+      setAddQty(1);
       await loadData();
     } catch (e: any) { showToast(e.message, 'error'); }
     finally { setSubmitting(false); }
@@ -313,28 +409,240 @@ function StockReceivingTab() {
 
   return <div className="space-y-4">
     <div className="flex justify-between items-center"><h3 className="text-sm font-semibold text-slate-600">{records.length} stock receipt(s)</h3><button onClick={() => setShowForm(true)} className="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-rose-700 flex items-center gap-2"><Plus className="h-4 w-4" />Receive Freezer Van Stock</button></div>
-    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Receipt</th></tr></thead><tbody>{loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => <tr key={record.id} className="border-b"><td className="px-4 py-3 font-medium text-rose-700">{record.poNumber}</td><td className="px-4 py-3">{formatDate(record.arrivalDate)} {new Date(record.arrivalDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td className="px-4 py-3">{record.truckPlate}</td><td className="px-4 py-3">{record.receiverName}</td><td className="px-4 py-3 text-right font-semibold">{formatPeso(record.totalReceivedValue)}</td><td className="px-4 py-3 text-center">{record.receiptPhotoPath ? <a href={record.receiptPhotoPath} target="_blank" rel="noreferrer" className="text-rose-600 underline">View</a> : '—'}</td></tr>)}</tbody></table></div>
+    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Receipts</th></tr></thead><tbody>{loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => {
+      const photos = parseReceiptPhotos(record);
+      return (
+        <tr key={record.id} className="border-b hover:bg-slate-50">
+          <td className="px-4 py-3 font-medium text-rose-700">{record.poNumber}</td>
+          <td className="px-4 py-3">{formatDate(record.arrivalDate)} {new Date(record.arrivalDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+          <td className="px-4 py-3">{record.truckPlate}</td>
+          <td className="px-4 py-3">{record.receiverName}</td>
+          <td className="px-4 py-3 text-right font-semibold">{formatPeso(record.totalReceivedValue)}</td>
+          <td className="px-4 py-3 text-center">
+            {photos.length > 0 ? (
+              <button type="button" onClick={() => setPreviewRecord(record)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition">
+                <ImageIcon className="h-3.5 w-3.5" />
+                View ({photos.length})
+              </button>
+            ) : '—'}
+          </td>
+        </tr>
+      );
+    })}</tbody></table></div>
+
+    {previewRecord && (
+      <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" onClick={() => setPreviewRecord(null)}>
+        <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="px-6 py-4 border-b flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-slate-800">Receipt Photos — {previewRecord.poNumber}</h3>
+              <p className="text-xs text-slate-500">{parseReceiptPhotos(previewRecord).length} attached file(s)</p>
+            </div>
+            <button type="button" onClick={() => setPreviewRecord(null)}><X className="h-5 w-5 text-slate-400" /></button>
+          </div>
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {parseReceiptPhotos(previewRecord).map((url, idx) => {
+              const isPdf = url.toLowerCase().includes('.pdf');
+              return (
+                <div key={`${url}-${idx}`} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  {isPdf ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">PDF Receipt #{idx + 1}</span>
+                      <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+                        Open PDF <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ) : (
+                    <>
+                      <a href={url} target="_blank" rel="noreferrer" className="block bg-slate-900/5">
+                        <img src={url} alt={`Receipt ${idx + 1}`} className="w-full h-56 object-contain bg-white" />
+                      </a>
+                      <div className="flex items-center justify-between px-3 py-2 border-t bg-white text-xs">
+                        <span className="font-semibold text-slate-600">Receipt #{idx + 1}</span>
+                        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-rose-600 hover:underline">
+                          Open full <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    )}
+
     {showForm && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}><div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
       <div className="px-6 py-4 border-b flex justify-between"><h3 className="text-lg font-bold">Receive Freezer Van Stock</h3><button onClick={() => setShowForm(false)}><X className="h-5 w-5 text-slate-400" /></button></div>
-      <div className="p-6 space-y-4"><div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><label className="block text-sm font-semibold mb-1">Receipt / Supplier Reference *</label><input value={poNumber} onChange={e => setPoNumber(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-        <div><label className="block text-sm font-semibold mb-1">Freezer Van / Plate *</label><input value={truckPlate} onChange={e => setTruckPlate(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Freezer van or plate number" /></div>
-        <div><label className="block text-sm font-semibold mb-1">Date and Time Received *</label><input type="datetime-local" value={receivedAt} onChange={e => setReceivedAt(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-        <div><label className="block text-sm font-semibold mb-1">Received By</label><input value={receiverName} onChange={e => setReceiverName(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-        <div><label className="block text-sm font-semibold mb-1">Checked By</label><input value={checkerName} onChange={e => setCheckerName(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-        <div><label className="block text-sm font-semibold mb-1">Receipt Photo *</label><input type="file" accept="image/*,.pdf" onChange={e => setReceiptPhoto(e.target.files?.[0] ?? null)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+      <div className="p-6 space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label className="block text-sm font-semibold mb-1">Receipt / Supplier Reference *</label><input value={poNumber} onChange={e => setPoNumber(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="e.g. DR-2026-001" /></div>
+          <div><label className="block text-sm font-semibold mb-1">Freezer Van / Plate *</label><input value={truckPlate} onChange={e => setTruckPlate(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Freezer van or plate number" /></div>
+          <div><label className="block text-sm font-semibold mb-1">Date and Time Received *</label><input type="datetime-local" value={receivedAt} onChange={e => setReceivedAt(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+          <div><label className="block text-sm font-semibold mb-1">Received By</label><input value={receiverName} onChange={e => setReceiverName(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+          <div><label className="block text-sm font-semibold mb-1">Checked By</label><input value={checkerName} onChange={e => setCheckerName(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+          <div>
+            <label className="block text-sm font-semibold mb-1">Receipt Photos * <span className="text-xs font-normal text-slate-500">(Multiple allowed)</span></label>
+            <label className="flex items-center justify-center gap-2 w-full border-2 border-dashed border-slate-300 hover:border-rose-400 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 cursor-pointer bg-slate-50/70 hover:bg-rose-50/40 transition">
+              <Upload className="h-4 w-4 text-rose-600" />
+              <span>{receiptPhotos.length > 0 ? `Add more receipt photos (${receiptPhotos.length} attached)` : 'Choose or capture receipt photo(s)'}</span>
+              <input type="file" multiple accept="image/*,.pdf" onChange={e => { handleAddFiles(e.target.files); e.target.value = ''; }} className="sr-only" />
+            </label>
+          </div>
+        </div>
+
+        {photoPreviews.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-slate-700">Attached Receipt Photos ({photoPreviews.length})</span>
+              <button type="button" onClick={() => setReceiptPhotos([])} className="text-xs text-rose-600 hover:underline font-medium">Clear all</button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {photoPreviews.map((entry, idx) => (
+                <div key={`${entry.file.name}-${idx}`} className="relative rounded-lg border bg-white p-1.5 shadow-sm">
+                  <button type="button" onClick={() => removePhotoAt(idx)} title="Remove photo" className="absolute -right-1.5 -top-1.5 rounded-full bg-rose-600 text-white p-0.5 shadow hover:bg-rose-700">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  {entry.previewUrl ? (
+                    <img src={entry.previewUrl} alt={entry.file.name} className="w-full h-20 object-cover rounded" />
+                  ) : (
+                    <div className="w-full h-20 flex items-center justify-center bg-slate-100 rounded text-xs font-bold text-slate-500">PDF</div>
+                  )}
+                  <p className="mt-1 text-[11px] text-slate-600 truncate" title={entry.file.name}>{entry.file.name}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+            <div className="sm:w-48">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select value={selectedCategory} onChange={e => { setSelectedCategory(e.target.value); setSelectedProductId(''); }} className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="ALL">All Categories ({availableCategories.length})</option>
+                {availableCategories.map(category => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </div>
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Select Product Received</label>
+              <select value={selectedProductId} onChange={e => setSelectedProductId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="">Choose product / flavor...</option>
+                {selectedCategory === 'ALL'
+                  ? availableCategories.map(category => {
+                      const catProducts = selectableProducts.filter(p => p.category === category);
+                      if (catProducts.length === 0) return null;
+                      return (
+                        <optgroup key={category} label={category}>
+                          {catProducts.map(product => (
+                            <option key={product.id} value={product.id}>{product.flavor || product.name} ({product.sku})</option>
+                          ))}
+                        </optgroup>
+                      );
+                    })
+                  : selectableProducts.map(product => (
+                      <option key={product.id} value={product.id}>{product.flavor || product.name} ({product.sku})</option>
+                    ))}
+              </select>
+            </div>
+            <div className="w-28">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Qty Received</label>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={addQty}
+                onChange={e => setAddQty(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                onFocus={e => e.target.select()}
+                className="w-full border rounded-lg px-3 py-2 text-sm text-right bg-white font-semibold"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={!selectedProductId}
+              onClick={() => addProductWithQty(selectedProductId)}
+              className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition"
+            >
+              <Plus className="h-4 w-4" />
+              Add
+            </button>
+          </div>
+
+          {items.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border bg-white">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b">
+                  <tr>
+                    <th className="text-left px-3 py-2">Product</th>
+                    <th className="px-2 py-2 text-right">Expected</th>
+                    <th className="px-2 py-2 text-right">Good Qty</th>
+                    <th className="px-2 py-2 text-right">Damaged</th>
+                    <th className="px-2 py-2 text-right">Missing</th>
+                    <th className="w-10" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => {
+                    const product = products.find(p => p.id === item.productId);
+                    if (!product) return null;
+                    return (
+                      <tr key={item.productId} className="border-b last:border-b-0">
+                        <td className="px-3 py-2">
+                          <span className="text-[11px] font-bold text-rose-700 uppercase">{product.category}</span>
+                          <span className="mx-1.5 text-slate-300">·</span>
+                          <span className="font-medium text-slate-800">{product.flavor || product.name}</span>
+                        </td>
+                        {(['expectedQty', 'receivedGoodQty', 'damagedMeltedQty', 'missingQty'] as const).map(key => (
+                          <td key={key} className="px-2 py-2 text-right">
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={item[key]}
+                              onFocus={e => e.target.select()}
+                              onChange={e => {
+                                const updated = [...items];
+                                const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                                updated[index] = { ...item, [key]: val };
+                                setItems(updated);
+                              }}
+                              className="w-20 border rounded px-2 py-1 text-right font-semibold"
+                            />
+                          </td>
+                        ))}
+                        <td className="px-2 py-2 text-center">
+                          <button type="button" onClick={() => setItems(items.filter(line => line.productId !== item.productId))} className="text-rose-500 hover:text-rose-700">
+                            <X className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 border-t text-xs text-slate-600">
+                <span><strong>{items.length}</strong> product(s) · <strong>{totalGoodUnits}</strong> good unit(s) entering inventory</span>
+                <span className="font-bold text-rose-700">Estimated Value: {formatPeso(totalEstimatedValue)}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 text-center py-3">Select a product and enter the quantity received above, then click Add.</p>
+          )}
+        </div>
+
+        <div><label className="block text-sm font-semibold mb-1">Notes</label><textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
       </div>
-      <div className="flex items-center justify-between"><label className="block text-sm font-semibold">Products Received</label><select value="" onChange={e => addProduct(e.target.value)} className="border rounded-lg px-3 py-2 text-sm"><option value="">+ Add product</option>{products.filter(product => !items.some(item => item.productId === product.id)).map(product => <option key={product.id} value={product.id}>{product.category} · {product.flavor || product.name}</option>)}</select></div>
-      {items.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="text-left px-2 py-2">Product</th><th className="px-2 py-2">Expected</th><th className="px-2 py-2">Good</th><th className="px-2 py-2">Damaged</th><th className="px-2 py-2">Missing</th><th /></tr></thead><tbody>{items.map((item, index) => { const product = products.find(p => p.id === item.productId)!; return <tr key={item.productId} className="border-b"><td className="px-2 py-2">{product.category} · {product.flavor || product.name}</td>{(['expectedQty', 'receivedGoodQty', 'damagedMeltedQty', 'missingQty'] as const).map(key => <td key={key} className="px-2 py-2"><input type="number" min={0} value={item[key]} onChange={e => { const updated = [...items]; updated[index] = { ...item, [key]: Number(e.target.value) || 0 }; setItems(updated); }} className="w-20 border rounded px-2 py-1 text-right" /></td>)}<td><button onClick={() => setItems(items.filter(line => line.productId !== item.productId))} className="text-rose-500"><X className="h-4 w-4" /></button></td></tr>; })}</tbody></table></div>}
-      <div><label className="block text-sm font-semibold mb-1">Notes</label><textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border rounded-lg px-3 py-2 text-sm" /></div></div>
       <div className="px-6 py-4 border-t flex justify-end gap-3"><button onClick={() => setShowForm(false)} className="px-4 py-2 border rounded-lg text-sm">Cancel</button><button onClick={handleSubmit} disabled={submitting} className="px-6 py-2 bg-rose-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{submitting ? 'Receiving...' : 'Save Receipt and Add to Inventory'}</button></div>
     </div></div>}
   </div>;
 }
+
 function PrepareLoadTab() {
   const { showToast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [runs, setRuns] = useState<DeliveryRun[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -349,13 +657,55 @@ function PrepareLoadTab() {
     try {
       const params = new URLSearchParams({ status: 'Booked' });
       if (area) params.set('area', area);
-      const [bookingsResponse, runsResponse] = await Promise.all([apiRequest<any>(`/bookings?${params}`), apiRequest<any>('/delivery')]);
+      const [bookingsResponse, runsResponse, productsResponse] = await Promise.all([
+        apiRequest<any>(`/bookings?${params}`),
+        apiRequest<any>('/delivery'),
+        apiRequest<any>('/products'),
+      ]);
       setBookings(Array.isArray(bookingsResponse) ? bookingsResponse : []);
       setRuns(Array.isArray(runsResponse) ? runsResponse : runsResponse.runs || []);
+      setProducts(Array.isArray(productsResponse) ? productsResponse : productsResponse.products || []);
     } catch (e: any) { showToast(e.message, 'error'); }
     finally { setLoading(false); }
   }, [area, showToast]);
   useEffect(() => { loadData(); }, [loadData]);
+
+  const productMap = new Map(products.map(p => [p.id, p]));
+  const getAvailable = (productId: string) => {
+    const prod = productMap.get(productId);
+    if (!prod) return 0;
+    return Math.max(0, (prod.stock ?? 0) - (prod.reservedStock ?? 0));
+  };
+
+  const getBookingShortages = (booking: Booking) => {
+    const shortages: { name: string; needed: number; available: number }[] = [];
+    for (const item of booking.items || []) {
+      const available = getAvailable(item.productId);
+      if (item.quantity > available) {
+        shortages.push({ name: item.productName, needed: item.quantity, available });
+      }
+    }
+    return shortages;
+  };
+
+  const getRunShortages = (run: DeliveryRun) => {
+    const neededMap = new Map<string, { name: string; needed: number }>();
+    for (const stop of run.stops || []) {
+      for (const item of stop.items || []) {
+        const existing = neededMap.get(item.productId) || { name: item.productName, needed: 0 };
+        existing.needed += item.loadedQty;
+        neededMap.set(item.productId, existing);
+      }
+    }
+    const shortages: { name: string; needed: number; available: number }[] = [];
+    for (const [productId, reqItem] of neededMap.entries()) {
+      const available = getAvailable(productId);
+      if (reqItem.needed > available) {
+        shortages.push({ name: reqItem.name, needed: reqItem.needed, available });
+      }
+    }
+    return shortages;
+  };
 
   const toggleBooking = (id: string) => setSelectedBookings(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id]);
   const handleCreateRun = async () => {
@@ -377,8 +727,66 @@ function PrepareLoadTab() {
 
   return <div className="space-y-4">
     <div className="bg-white rounded-xl border p-4 flex flex-wrap items-end gap-3"><div><label className="block text-xs font-semibold text-slate-600 mb-1">Delivery area</label><select value={area} onChange={e => { setArea(e.target.value); setSelectedBookings([]); }} className="border rounded-lg px-3 py-2 text-sm font-medium"><option value="Valencia">Valencia</option><option value="Cabanglasan">Cabanglasan</option><option value="San Fernando">San Fernando</option></select></div><div className="flex-1 text-sm text-slate-600">{bookings.length} unassigned booking(s) {area ? `for ${area}` : ''}</div><button disabled={!area} onClick={() => setShowForm(true)} className="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"><Plus className="inline h-4 w-4 mr-1" />Create Delivery Run</button></div>
-    <div className="bg-white rounded-xl border overflow-x-auto"><div className="px-4 py-3 border-b bg-slate-50 font-semibold text-sm">Bookings ready for a run{area ? ` · ${area}` : ''}</div><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="px-4 py-2 w-10"><input type="checkbox" checked={bookings.length > 0 && selectedBookings.length === bookings.length} onChange={e => setSelectedBookings(e.target.checked ? bookings.map(b => b.id) : [])} /></th><th className="text-left px-4 py-2">Booking #</th><th className="text-left px-4 py-2">Store / Customer</th><th className="text-left px-4 py-2">Area · Lugar · Purok</th><th className="text-right px-4 py-2">Total</th></tr></thead><tbody>{loading ? <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Loading bookings…</td></tr> : bookings.length ? bookings.map(booking => <tr key={booking.id} className="border-b hover:bg-slate-50 cursor-pointer" onClick={() => toggleBooking(booking.id)}><td className="px-4 py-2"><input type="checkbox" checked={selectedBookings.includes(booking.id)} readOnly /></td><td className="px-4 py-2 font-medium text-rose-700">{booking.bookingNumber}</td><td className="px-4 py-2">{booking.storeName} · {booking.customer?.ownerName || ''}</td><td className="px-4 py-2">{[booking.area, booking.customer?.subArea, booking.customer?.purok].filter(Boolean).join(' · ')}</td><td className="px-4 py-2 text-right font-semibold">{formatPeso(booking.subtotal)}</td></tr>) : <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Select an area to see its booked stores and customers.</td></tr>}</tbody></table></div>
-    {readyRuns.length > 0 && <div className="bg-white rounded-xl border"><div className="px-4 py-3 border-b bg-amber-50 font-semibold text-sm text-amber-800">Runs ready to dispatch</div>{readyRuns.map(run => <div key={run.id} className="px-4 py-3 border-b flex items-center justify-between"><div><span className="font-medium text-rose-700">{run.runNumber}</span><span className="ml-3 text-slate-600">{run.area || run.route} · {run.driver}</span><span className="ml-2 text-sm text-slate-500">({run.stops?.length || 0} stops)</span></div><button onClick={() => handleDispatch(run.id)} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">Dispatch</button></div>)}</div>}
+    <div className="bg-white rounded-xl border overflow-x-auto"><div className="px-4 py-3 border-b bg-slate-50 font-semibold text-sm">Bookings ready for a run{area ? ` · ${area}` : ''}</div><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="px-4 py-2 w-10"><input type="checkbox" checked={bookings.length > 0 && selectedBookings.length === bookings.length} onChange={e => setSelectedBookings(e.target.checked ? bookings.map(b => b.id) : [])} /></th><th className="text-left px-4 py-2">Booking #</th><th className="text-left px-4 py-2">Store / Customer</th><th className="text-left px-4 py-2">Area · Lugar · Purok</th><th className="text-left px-4 py-2">Stock Status</th><th className="text-right px-4 py-2">Total</th></tr></thead><tbody>{loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Loading bookings…</td></tr> : bookings.length ? bookings.map(booking => {
+      const bookingShortages = getBookingShortages(booking);
+      return (
+        <tr key={booking.id} className="border-b hover:bg-slate-50 cursor-pointer" onClick={() => toggleBooking(booking.id)}>
+          <td className="px-4 py-2"><input type="checkbox" checked={selectedBookings.includes(booking.id)} readOnly /></td>
+          <td className="px-4 py-2 font-medium text-rose-700">{booking.bookingNumber}</td>
+          <td className="px-4 py-2">{booking.storeName} · {booking.customer?.ownerName || ''}</td>
+          <td className="px-4 py-2">{[booking.area, booking.customer?.subArea, booking.customer?.purok].filter(Boolean).join(' · ')}</td>
+          <td className="px-4 py-2">
+            {bookingShortages.length === 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 className="h-3 w-3" /> Stock Ready
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800" title={bookingShortages.map(s => `${s.name}: need ${s.needed}, avail ${s.available}`).join(', ')}>
+                <AlertTriangle className="h-3 w-3" /> Needs Stock ({bookingShortages.length})
+              </span>
+            )}
+          </td>
+          <td className="px-4 py-2 text-right font-semibold">{formatPeso(booking.subtotal)}</td>
+        </tr>
+      );
+    }) : <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Select an area to see its booked stores and customers.</td></tr>}</tbody></table></div>
+    {readyRuns.length > 0 && <div className="bg-white rounded-xl border"><div className="px-4 py-3 border-b bg-amber-50 font-semibold text-sm text-amber-800">Runs ready to dispatch</div>{readyRuns.map(run => {
+      const shortages = getRunShortages(run);
+      const blocked = shortages.length > 0;
+      return (
+        <div key={run.id} className="px-4 py-3 border-b last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-rose-700">{run.runNumber}</span>
+              <span className="text-slate-600">{run.area || run.route} · {run.driver}</span>
+              <span className="text-sm text-slate-500">({run.stops?.length || 0} stops)</span>
+              {blocked ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                  <AlertTriangle className="h-3 w-3" /> Cannot Dispatch (No Stock)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3 w-3" /> Stock Ready
+                </span>
+              )}
+            </div>
+            {blocked && (
+              <p className="mt-1 text-xs text-rose-700">
+                Receive stock first for: {shortages.map(s => `${s.name} (need ${s.needed}, available ${s.available})`).join(' · ')}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={() => handleDispatch(run.id)}
+            disabled={blocked}
+            title={blocked ? 'Receive missing stock before dispatching this run' : 'Dispatch this delivery run'}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition ${blocked ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
+          >
+            {blocked ? 'Waiting for Stock' : 'Dispatch'}
+          </button>
+        </div>
+      );
+    })}</div>}
     {showForm && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}><div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full" onClick={e => e.stopPropagation()}><div className="px-6 py-4 border-b flex justify-between"><h3 className="text-lg font-bold">Create {area} Delivery Run</h3><button onClick={() => setShowForm(false)}><X className="h-5 w-5 text-slate-400" /></button></div><div className="p-6 space-y-4"><p className="text-sm text-slate-600">Selected: <strong>{selectedBookings.length}</strong> booking(s) in {area}</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label className="block text-sm font-semibold mb-1">Driver *</label><input value={driver} onChange={e => setDriver(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div><div><label className="block text-sm font-semibold mb-1">Loader 1 *</label><input value={loader1} onChange={e => setLoader1(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div><div><label className="block text-sm font-semibold mb-1">Loader 2 *</label><input value={loader2} onChange={e => setLoader2(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div></div></div><div className="px-6 py-4 border-t flex justify-end gap-3"><button onClick={() => setShowForm(false)} className="px-4 py-2 border rounded-lg text-sm">Cancel</button><button onClick={handleCreateRun} disabled={submitting} className="px-6 py-2 bg-rose-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{submitting ? 'Creating…' : 'Create Run'}</button></div></div></div>}
   </div>;
 }

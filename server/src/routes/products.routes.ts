@@ -31,13 +31,15 @@ router.get('/', authenticateToken, async (_req, res: Response) => {
 router.post('/', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
   const { id, sku, name, category, flavor, unit, dealerPrice, sellingPrice, srp, minStock, stock, barcode } = req.body;
   try {
-    if (!sku || !name || !category || sellingPrice === undefined) {
-      return res.status(400).json({ error: 'SKU, name, category, and selling price are required.' });
+    if (!sku || !name || !category) {
+      return res.status(400).json({ error: 'SKU, name, and category are required.' });
     }
+    const resolvedSellingPrice = sellingPrice !== undefined && sellingPrice !== '' ? Number(sellingPrice) : (Number(dealerPrice) || 0);
+    const resolvedDealerPrice = dealerPrice !== undefined && dealerPrice !== '' ? Number(dealerPrice) : resolvedSellingPrice;
 
-    const productId = id || sku;
+    const productId = String(id || sku).trim();
     const existing = await prisma.product.findFirst({
-      where: { OR: [{ id: productId }, { sku }] },
+      where: { OR: [{ id: productId }, { sku: String(sku).trim() }] },
     });
 
     if (existing) {
@@ -52,10 +54,10 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
         category: category.trim(),
         flavor: flavor?.trim() || null,
         unit: unit || 'Piece',
-        dealerPrice: Number(dealerPrice) || 0,
-        sellingPrice: Number(sellingPrice) || 0,
+        dealerPrice: resolvedDealerPrice,
+        sellingPrice: resolvedSellingPrice,
         srp: Number(srp) || 0,
-        minStock: Number(minStock) || 15,
+        minStock: minStock !== undefined && minStock !== '' ? Number(minStock) : 15,
         stock: Number(stock) || 0,
         barcode: barcode || null,
       },

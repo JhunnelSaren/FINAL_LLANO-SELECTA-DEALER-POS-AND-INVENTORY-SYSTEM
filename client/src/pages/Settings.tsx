@@ -122,16 +122,21 @@ export default function Settings() {
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [productCategoryFilter, setProductCategoryFilter] = useState('ALL');
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [productForm, setProductForm] = useState({
     name: '',
     sku: '',
     category: 'CORNETTO',
+    newCategory: '',
     flavor: '',
     newFlavor: '',
     dealerPrice: 0,
     sellingPrice: 0,
     srp: 0,
-    minStock: 10,
     unit: 'Pieces',
   });
 
@@ -304,15 +309,26 @@ export default function Settings() {
       return;
     }
     try {
-      const { newFlavor, ...catalogFields } = productForm;
-      const productData = {
-        ...catalogFields,
-        flavor: productForm.flavor === '__new__' ? newFlavor.trim() : productForm.flavor,
-      };
-      if (productForm.flavor === '__new__' && !newFlavor.trim()) {
+      const { newFlavor, newCategory, ...catalogFields } = productForm;
+      const resolvedCategory = productForm.category === '__new__'
+        ? newCategory.trim().toUpperCase()
+        : productForm.category.trim();
+      if (!resolvedCategory) {
+        showToast('Please enter a category name', 'error');
+        return;
+      }
+      const resolvedFlavor = productForm.flavor === '__new__'
+        ? newFlavor.trim()
+        : productForm.flavor.trim();
+      if (productForm.flavor === '__new__' && !resolvedFlavor) {
         showToast('Enter the new product flavor or variant', 'error');
         return;
       }
+      const productData = {
+        ...catalogFields,
+        category: resolvedCategory,
+        flavor: resolvedFlavor,
+      };
       if (editingProduct) {
         await apiRequest(`/products/${editingProduct.id}`, {
           method: 'PUT',
@@ -324,8 +340,9 @@ export default function Settings() {
           method: 'POST',
           body: JSON.stringify(productData),
         });
-        showToast('Product added successfully', 'success');
+        showToast('Product added to catalog choices successfully', 'success');
       }
+      setCustomCategories(prev => [...new Set([...prev, resolvedCategory])]);
       setShowProductModal(false);
       setEditingProduct(null);
       loadProducts();
@@ -333,6 +350,25 @@ export default function Settings() {
       showToast(err.message || 'Failed to save product', 'error');
     }
   };
+
+  const allProductCategories = [...new Set([
+    ...products.map(p => p.category).filter(Boolean),
+    ...customCategories,
+  ])].sort();
+
+  const filteredCatalogProducts = products.filter(prod => {
+    if (productCategoryFilter !== 'ALL' && prod.category !== productCategoryFilter) return false;
+    if (productSearch.trim()) {
+      const q = productSearch.toLowerCase();
+      return (
+        String(prod.name || '').toLowerCase().includes(q)
+        || String(prod.sku || prod.id || '').toLowerCase().includes(q)
+        || String(prod.category || '').toLowerCase().includes(q)
+        || String(prod.flavor || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
 
   // Save Staff handler
   const handleSaveStaff = async (e: React.FormEvent) => {
@@ -845,35 +881,68 @@ export default function Settings() {
           {/* PRODUCTS SECTION */}
           {activeSection === 'products' && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <div className="flex items-center justify-between border-b pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
                 <div>
                   <h2 className="text-lg font-bold text-slate-800">Selecta Product Catalog ({products.length})</h2>
-                  <p className="text-xs text-slate-500">Manage dealer prices, minimum stock triggers, and catalog SKUs</p>
+                  <p className="text-xs text-slate-500">Manage product choices and categories displayed in Bookings and Stock Receiving</p>
                 </div>
                 {isAdmin && (
-                  <button
-                    onClick={() => {
-                      setEditingProduct(null);
-                      setProductForm({
-                        name: '',
-                        sku: '',
-                        category: 'CORNETTO',
-                        flavor: '',
-                        newFlavor: '',
-                        dealerPrice: 0,
-                        sellingPrice: 0,
-                        srp: 0,
-                        minStock: 10,
-                        unit: 'Pieces',
-                      });
-                      setShowProductModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700 transition"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add Product
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewCategoryName('');
+                        setShowCategoryModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 transition"
+                    >
+                      <Plus className="w-4 h-4 text-rose-600" />
+                      Add Category
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingProduct(null);
+                        setProductForm({
+                          name: '',
+                          sku: '',
+                          category: allProductCategories[0] || 'CORNETTO',
+                          newCategory: '',
+                          flavor: '',
+                          newFlavor: '',
+                          dealerPrice: 0,
+                          sellingPrice: 0,
+                          srp: 0,
+                          unit: 'Pieces',
+                        });
+                        setShowProductModal(true);
+                      }}
+                      className="flex items-center gap-2 px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700 transition"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Product
+                    </button>
+                  </div>
                 )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search SKU, product name, flavor, or category..."
+                  className="flex-1 border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+                <select
+                  value={productCategoryFilter}
+                  onChange={(e) => setProductCategoryFilter(e.target.value)}
+                  className="sm:w-56 border rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <option value="ALL">All Categories ({allProductCategories.length})</option>
+                  {allProductCategories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="overflow-x-auto">
@@ -883,8 +952,8 @@ export default function Settings() {
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">SKU / Code</th>
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">Product Name</th>
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">Category</th>
+                      <th className="text-left px-4 py-3 font-semibold text-slate-600">Flavor / Variant</th>
                       <th className="text-right px-4 py-3 font-semibold text-slate-600">Price (₱)</th>
-                      <th className="text-right px-4 py-3 font-semibold text-slate-600">Min Stock</th>
                       {isAdmin && <th className="text-center px-4 py-3 font-semibold text-slate-600">Actions</th>}
                     </tr>
                   </thead>
@@ -893,13 +962,17 @@ export default function Settings() {
                       <tr>
                         <td colSpan={6} className="text-center py-8 text-slate-400">Loading products...</td>
                       </tr>
-                    ) : products.map((prod) => (
+                    ) : filteredCatalogProducts.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="text-center py-8 text-slate-400">No products match your filter.</td>
+                      </tr>
+                    ) : filteredCatalogProducts.map((prod) => (
                       <tr key={prod.id} className="border-b hover:bg-slate-50">
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-rose-700">{prod.sku || prod.id}</td>
                         <td className="px-4 py-3 font-medium text-slate-800">{prod.name}</td>
-                        <td className="px-4 py-3 text-slate-500">{prod.category}</td>
+                        <td className="px-4 py-3 text-slate-600 font-medium">{prod.category}</td>
+                        <td className="px-4 py-3 text-slate-500">{prod.flavor || '—'}</td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-700">₱{(prod.sellingPrice || prod.unitPrice || 0).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-right text-slate-500">{prod.minStock || prod.minStockLevel || 10}</td>
                         {isAdmin && (
                           <td className="px-4 py-3 text-center">
                             <button
@@ -909,12 +982,12 @@ export default function Settings() {
                                   name: prod.name,
                                   sku: prod.sku || prod.id,
                                   category: prod.category || 'CORNETTO',
+                                  newCategory: '',
                                   flavor: prod.flavor || prod.name || '',
                                   newFlavor: '',
                                   dealerPrice: prod.dealerPrice || prod.sellingPrice || 0,
                                   sellingPrice: prod.sellingPrice || prod.unitPrice || 0,
                                   srp: prod.srp || prod.sellingPrice || 0,
-                                  minStock: prod.minStock || prod.minStockLevel || 10,
                                   unit: prod.unit || 'Pieces',
                                 });
                                 setShowProductModal(true);
@@ -1110,6 +1183,75 @@ export default function Settings() {
         </div>
       </div>
 
+      {/* Add Category Modal */}
+      {showCategoryModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-800">Add Product Category</h3>
+            <p className="text-xs text-slate-500">
+              Create a new category so you can assign new products to it for Booking and Stock Receiving choices.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleaned = newCategoryName.trim().toUpperCase();
+                if (!cleaned) {
+                  showToast('Enter a category name', 'error');
+                  return;
+                }
+                setCustomCategories((prev) => [...new Set([...prev, cleaned])]);
+                setShowCategoryModal(false);
+                setProductCategoryFilter(cleaned);
+                setEditingProduct(null);
+                setProductForm({
+                  name: '',
+                  sku: '',
+                  category: cleaned,
+                  newCategory: '',
+                  flavor: '__new__',
+                  newFlavor: '',
+                  dealerPrice: 0,
+                  sellingPrice: 0,
+                  srp: 0,
+                  unit: 'Pieces',
+                });
+                setShowProductModal(true);
+                showToast(`Category "${cleaned}" ready — add your product below.`, 'success');
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Category Name *</label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="e.g. SUPREME 1.3L, SUNDAE, PINTS"
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryModal(false)}
+                  className="px-4 py-2 border rounded-xl text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700"
+                >
+                  Continue &amp; Add Product
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Product Modal */}
       {showProductModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -1140,18 +1282,32 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
                   <select
                     value={productForm.category}
-                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value, flavor: '', newFlavor: '' })}
+                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value, newCategory: '', flavor: e.target.value === '__new__' ? '__new__' : '', newFlavor: '' })}
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   >
-                    {[...new Set(['CORNETTO', 'MAGNUM', 'STICKS', 'SUPREME 1.3L', ...products.map(p => p.category).filter(Boolean)])].map(category => (
+                    {allProductCategories.map(category => (
                       <option key={category} value={category}>{category}</option>
                     ))}
+                    <option value="__new__">+ Add a new category…</option>
                   </select>
                 </div>
               </div>
+              {productForm.category === '__new__' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">New Category Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={productForm.newCategory}
+                    onChange={(e) => setProductForm({ ...productForm, newCategory: e.target.value })}
+                    placeholder="e.g. SUNDAE, MAGNUM MINI, TUBS"
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Flavor / Variant</label>
                 <select
@@ -1175,7 +1331,7 @@ export default function Settings() {
                   />
                 )}
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Dealer Price (₱)</label>
                   <input
@@ -1193,15 +1349,6 @@ export default function Settings() {
                     step="0.01"
                     value={productForm.sellingPrice}
                     onChange={(e) => setProductForm({ ...productForm, sellingPrice: parseFloat(e.target.value) || 0 })}
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Min Alert Stock</label>
-                  <input
-                    type="number"
-                    value={productForm.minStock}
-                    onChange={(e) => setProductForm({ ...productForm, minStock: parseInt(e.target.value) || 10 })}
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 </div>

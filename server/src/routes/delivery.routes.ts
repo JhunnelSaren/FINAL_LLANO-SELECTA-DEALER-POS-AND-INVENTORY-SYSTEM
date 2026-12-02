@@ -238,8 +238,16 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
     const shortages: { productId: string; productName: string; needed: number; available: number }[] = [];
     for (const [prodId, neededQty] of neededMap.entries()) {
       const product = await prisma.product.findUnique({ where: { id: prodId } });
-      if (!product) continue;
-      const available = product.stock - product.reservedStock;
+      if (!product) {
+        shortages.push({
+          productId: prodId,
+          productName: prodId,
+          needed: neededQty,
+          available: 0,
+        });
+        continue;
+      }
+      const available = Math.max(0, product.stock - product.reservedStock);
       if (neededQty > available) {
         shortages.push({
           productId: prodId,
@@ -251,7 +259,13 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
     }
 
     if (shortages.length > 0) {
-      return res.status(400).json({ error: 'Dispatch blocked because there is not enough saleable stock.', shortages });
+      const summary = shortages
+        .map((s) => `${s.productName} (need ${s.needed}, available ${s.available})`)
+        .join('; ');
+      return res.status(400).json({
+        error: `Dispatch blocked — insufficient available stock for: ${summary}`,
+        shortages,
+      });
     }
 
     const bookingIds = run.stops.map((s) => s.bookingId);
@@ -262,8 +276,22 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
         if (!product) throw new Error(`Product ${prodId} was removed from the catalog.`);
         const available = product.stock - product.reservedStock;
         if (neededQty > available) throw new Error(`Insufficient stock for ${product.name}: ${available} available, ${neededQty} needed.`);
-        const updated = await tx.product.update({ where: { id: prodId }, data: { stock: { decrement: neededQty }, reservedStock: { increment: neededQty } } });
-        ledgerEntries.push({ productId: prodId, productName: product.name, movementType: 'Dispatch', changeQty: -neededQty, runningSaleable: updated.stock, runningQuarantine: updated.quarantineStock, reference: run.runNumber, staffName: req.user?.name || 'Staff', notes: `Dispatched in delivery van (Trip: ${run.runNumber})` });
+        const updated = await tx.product.update({
+          where: { id: prodId },
+          data: { reservedStock: { increment: neededQty } },
+        });
+        ledgerEntries.push({
+          productId: prodId,
+          productName: product.name,
+          category: product.category,
+          movementType: 'Delivery Reservation',
+          changeQty: -neededQty,
+          runningSaleable: Math.max(0, updated.stock - updated.reservedStock),
+          runningQuarantine: updated.quarantineStock,
+          reference: run.runNumber,
+          staffName: req.user?.name || 'Staff',
+          notes: `Dispatched in delivery van (Trip: ${run.runNumber})`,
+        });
       }
       if (ledgerEntries.length) await tx.inventoryLedger.createMany({ data: ledgerEntries });
       const dispatched = await tx.deliveryRun.update({ where: { id }, data: { status: 'In Transit', dispatchedAt: new Date() } });

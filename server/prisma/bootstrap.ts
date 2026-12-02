@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import prisma from '../src/db.js';
+import { CATALOG_PRODUCTS } from './catalog-products.js';
 
 async function main() {
   const adminPassword = await bcrypt.hash(process.env.INITIAL_ADMIN_PASSWORD || 'admin123', 10);
@@ -34,7 +35,21 @@ async function main() {
       allowNegativeStock: false,
     },
   });
-  console.log('Default Admin and Staff accounts are ready. Change their passwords after the first sign-in.');
+
+  for (const product of CATALOG_PRODUCTS) {
+    await prisma.product.upsert({
+      where: { id: product.id },
+      update: {},
+      create: {
+        ...product,
+        stock: 0,
+        quarantineStock: 0,
+        reservedStock: 0,
+        isActive: true,
+      },
+    });
+  }
+  console.log(`Default Admin and Staff accounts and ${CATALOG_PRODUCTS.length} Selecta catalog products are ready.`);
 }
 
 main()

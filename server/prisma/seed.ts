@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { CATALOG_PRODUCTS } from './catalog-products.js';
 
 const prisma = new PrismaClient();
 
@@ -69,30 +70,31 @@ async function main() {
   }
   console.log('✓ Users initialized (Admin: admin / admin123, Staff: staff / staff123)');
 
-  // 3. PRODUCTS
-  const products = [
-    { id: 'COR-001', sku: 'COR-001', name: 'CHOCOLATE (CORNETTO)', category: 'CORNETTO', flavor: 'Chocolate', unit: 'Piece', dealerPrice: 24.50, sellingPrice: 28.00, srp: 35.00, stock: 240, quarantineStock: 5, reservedStock: 30, minStock: 50, barcode: '480001600101' },
-    { id: 'COR-002', sku: 'COR-002', name: 'VANILLA (CORNETTO)', category: 'CORNETTO', flavor: 'Vanilla', unit: 'Piece', dealerPrice: 24.50, sellingPrice: 28.00, srp: 35.00, stock: 195, quarantineStock: 0, reservedStock: 25, minStock: 50, barcode: '480001600102' },
-    { id: 'COR-003', sku: 'COR-003', name: 'COOKIES & DREAM (CORNETTO)', category: 'CORNETTO', flavor: 'Cookies & Dream', unit: 'Piece', dealerPrice: 24.50, sellingPrice: 28.00, srp: 35.00, stock: 160, quarantineStock: 2, reservedStock: 40, minStock: 40, barcode: '480001600103' },
-    { id: 'MAG-001', sku: 'MAG-001', name: 'CLASSIC (MAGNUM)', category: 'MAGNUM', flavor: 'Classic', unit: 'Piece', dealerPrice: 56.00, sellingPrice: 65.00, srp: 75.00, stock: 110, quarantineStock: 0, reservedStock: 15, minStock: 30, barcode: '480001600201' },
-    { id: 'MAG-002', sku: 'MAG-002', name: 'ALMOND (MAGNUM)', category: 'MAGNUM', flavor: 'Almond', unit: 'Piece', dealerPrice: 56.00, sellingPrice: 65.00, srp: 75.00, stock: 95, quarantineStock: 1, reservedStock: 20, minStock: 30, barcode: '480001600202' },
-    { id: 'MAG-003', sku: 'MAG-003', name: 'WHITE ALMOND (MAGNUM)', category: 'MAGNUM', flavor: 'White Almond', unit: 'Piece', dealerPrice: 56.00, sellingPrice: 65.00, srp: 75.00, stock: 85, quarantineStock: 0, reservedStock: 0, minStock: 25, barcode: '480001600203' },
-    { id: 'STK-001', sku: 'STK-001', name: 'COOKIES & CREAM (STICKS)', category: 'STICKS', flavor: 'Cookies & Cream', unit: 'Pack', dealerPrice: 215.00, sellingPrice: 248.20, srp: 275.00, stock: 75, quarantineStock: 0, reservedStock: 10, minStock: 25, barcode: '480001600001' },
-    { id: 'STK-002', sku: 'STK-002', name: 'CHOCO BERRY (STICKS)', category: 'STICKS', flavor: 'Choco Berry', unit: 'Pack', dealerPrice: 215.00, sellingPrice: 248.20, srp: 275.00, stock: 60, quarantineStock: 0, reservedStock: 5, minStock: 20, barcode: '480001600002' },
-    { id: 'SUP-001', sku: 'SUP-001', name: 'DOUBLE DUTCH 1.3L', category: 'SUPREME 1.3L', flavor: 'Double Dutch', unit: 'Tub', dealerPrice: 228.00, sellingPrice: 260.00, srp: 299.00, stock: 55, quarantineStock: 2, reservedStock: 10, minStock: 15, barcode: '480001600301' },
-    { id: 'SUP-002', sku: 'SUP-002', name: 'ROCKY ROAD 1.3L', category: 'SUPREME 1.3L', flavor: 'Rocky Road', unit: 'Tub', dealerPrice: 228.00, sellingPrice: 260.00, srp: 299.00, stock: 48, quarantineStock: 1, reservedStock: 8, minStock: 15, barcode: '480001600302' },
-    { id: 'SUP-003', sku: 'SUP-003', name: 'COOKIES & CREAM 1.3L', category: 'SUPREME 1.3L', flavor: 'Cookies & Cream', unit: 'Tub', dealerPrice: 228.00, sellingPrice: 260.00, srp: 299.00, stock: 52, quarantineStock: 0, reservedStock: 12, minStock: 15, barcode: '480001600303' },
-    { id: 'SUP-004', sku: 'SUP-004', name: 'QUEZO REAL 1.3L', category: 'SUPREME 1.3L', flavor: 'Quezo Real', unit: 'Tub', dealerPrice: 228.00, sellingPrice: 260.00, srp: 299.00, stock: 38, quarantineStock: 0, reservedStock: 6, minStock: 15, barcode: '480001600304' },
-  ];
-
-  for (const p of products) {
+  // 3. PRODUCTS (Full catalog from Selecta sheet + sample stock for demo)
+  for (const p of CATALOG_PRODUCTS) {
     await prisma.product.upsert({
       where: { id: p.id },
-      update: p,
-      create: p,
+      update: {
+        sku: p.sku,
+        name: p.name,
+        category: p.category,
+        flavor: p.flavor,
+        unit: p.unit,
+        dealerPrice: p.dealerPrice,
+        sellingPrice: p.sellingPrice,
+        srp: p.srp,
+        minStock: p.minStock,
+      },
+      create: {
+        ...p,
+        stock: 0,
+        quarantineStock: 0,
+        reservedStock: 0,
+        isActive: true,
+      },
     });
   }
-  console.log(`✓ Products initialized (${products.length} Selecta SKUs)`);
+  console.log(`✓ Products initialized (${CATALOG_PRODUCTS.length} Selecta SKUs)`);
 
   // 4. CUSTOMERS & STORES
   const customers = [

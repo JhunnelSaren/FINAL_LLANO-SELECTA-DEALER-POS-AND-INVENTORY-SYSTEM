@@ -13,7 +13,7 @@ import Settings from './pages/Settings'
 export type ActiveTab = 'dashboard' | 'orders-delivery' | 'inventory' | 'stores-freezers' | 'sales-reports' | 'settings'
 
 function AppContent() {
-  const { user, isLoading: loading } = useAuth()
+  const { user, isLoading: loading, idleWarningSeconds, resetInactivityTimer, logout } = useAuth()
   const [activeTab, setActiveTab] = React.useState<string>('dashboard')
   const [ordersSubTab, setOrdersSubTab] = React.useState<OrdersDeliveryTab>('bookings')
   const [salesReportsSubTab, setSalesReportsSubTab] = React.useState<SalesReportsTab>('receipts')
@@ -37,6 +37,33 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar activeTab={displayedTab} setActiveTab={setActiveTab} />
+      {idleWarningSeconds !== null && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-amber-200 bg-white p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Session Timeout Warning</h3>
+            <p className="text-sm text-slate-600">
+              You have been inactive. For security, you will be automatically logged out in{' '}
+              <strong className="text-rose-600">{idleWarningSeconds}s</strong>.
+            </p>
+            <div className="flex justify-end gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Sign Out Now
+              </button>
+              <button
+                type="button"
+                onClick={resetInactivityTimer}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
+              >
+                Stay Signed In
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <main className="max-w-screen-2xl mx-auto px-4 py-6">
         {displayedTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} setOrdersSubTab={setOrdersSubTab} setSalesReportsSubTab={setSalesReportsSubTab} />}
         {displayedTab === 'orders-delivery' && <OrdersDelivery activeSubTab={ordersSubTab} setActiveSubTab={setOrdersSubTab} onOpenReconciliation={() => { setSalesReportsSubTab('collection'); setActiveTab('sales-reports') }} />}

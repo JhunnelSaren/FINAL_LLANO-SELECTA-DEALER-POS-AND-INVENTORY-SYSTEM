@@ -183,9 +183,14 @@ async function finalizeReconciledRun(tx: Prisma.TransactionClient, runId: string
     if (!product) throw new ReconciliationError(`Product ${productId} no longer exists. Inventory closeout was not applied.`);
 
     if (legacyDispatch) {
+      const releaseReserved = Math.min(product.reservedStock, movement.loaded);
       const updated = await tx.product.update({
         where: { id: productId },
-        data: { stock: { increment: movement.intact }, quarantineStock: { increment: movement.bo } },
+        data: {
+          stock: { increment: movement.intact },
+          reservedStock: { decrement: releaseReserved },
+          quarantineStock: { increment: movement.bo },
+        },
       });
       const legacyEntries: any[] = [];
       if (movement.intact > 0) legacyEntries.push({ productId, productName: product.name, movementType: 'Intact Return', changeQty: movement.intact, runningSaleable: updated.stock, runningQuarantine: updated.quarantineStock, reference: run.runNumber, staffName, notes: `Verified intact return and backload from ${run.runNumber}` });

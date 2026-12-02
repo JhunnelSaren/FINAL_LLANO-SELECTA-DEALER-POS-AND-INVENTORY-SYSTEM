@@ -87,10 +87,10 @@ function imagePath(path: string) {
 }
 
 export const Login: React.FC = () => {
-  const { login } = useAuth();
+  const { login, logoutReason, clearLogoutReason } = useAuth();
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -420,6 +420,22 @@ export const Login: React.FC = () => {
 
               {/* Login Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
+                {logoutReason && !error && (
+                  <div
+                    role="status"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50/90 p-3 text-xs text-amber-800 shadow-sm"
+                  >
+                    <span>{logoutReason}</span>
+                    <button
+                      type="button"
+                      onClick={clearLogoutReason}
+                      className="text-amber-700 hover:text-amber-900 font-bold"
+                      aria-label="Dismiss notice"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                )}
                 {error && (
                   <div
                     role="alert"
