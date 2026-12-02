@@ -46,12 +46,19 @@ if (provider === 'turso') {
   client = new SQLitePrismaClient({ adapter });
   console.log('[Database Engine] Active provider: TURSO SYNC (local-first)');
 } else if (provider === 'supabase' || provider === 'postgres') {
-  const rawUrl = process.env.SUPABASE_DATABASE_URL?.trim() || '';
+  // Prefer the DIRECT connection (port 5432) for the runtime client.
+  // PgBouncer (port 6543, transaction pooling mode) does NOT support Prisma
+  // interactive transactions ($transaction with async callback) — it causes
+  // "Transaction not found / Transaction ID is invalid" errors.
+  // The direct connection supports full interactive transactions.
+  // On Vercel serverless we fall back to the pooled URL to avoid exhausting
+  // direct connection limits, and the receiving route is structured to work
+  // without interactive transactions as a fallback.
+  const directUrl = process.env.SUPABASE_DIRECT_URL?.trim() || '';
+  const pooledUrl = process.env.SUPABASE_DATABASE_URL?.trim() || '';
+  const rawUrl = directUrl || pooledUrl;
   if (!rawUrl) {
-    throw new Error('SUPABASE_DATABASE_URL is required when DB_PROVIDER=supabase. Use the Supabase pooled connection string (port 6543).');
-  }
-  if (!process.env.SUPABASE_DIRECT_URL?.trim()) {
-    throw new Error('SUPABASE_DIRECT_URL is required when DB_PROVIDER=supabase. Use the Supabase direct connection string (port 5432).');
+    throw new Error('SUPABASE_DIRECT_URL or SUPABASE_DATABASE_URL is required when DB_PROVIDER=supabase.');
   }
 
   client = new PostgresPrismaClient({
@@ -59,7 +66,7 @@ if (provider === 'turso') {
       db: { url: supabaseRuntimeUrl(rawUrl) },
     },
   });
-  console.log('[Database Engine] Active provider: SUPABASE (PostgreSQL)');
+  console.log(`[Database Engine] Active provider: SUPABASE (PostgreSQL, ${directUrl ? 'direct:5432' : 'pooled:6543'})`);
 } else if (provider === 'sqlite') {
   // Always resolve to absolute path so it works reliably from any current working directory
   const defaultDbFile = path.resolve(__dirname, '../prisma/pos_local.db').replace(/\\/g, '/');

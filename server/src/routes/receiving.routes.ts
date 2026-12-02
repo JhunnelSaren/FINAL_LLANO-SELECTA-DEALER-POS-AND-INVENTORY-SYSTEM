@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { storeUploadedFile, upload } from '../upload.js';
 
 const router = Router();
@@ -145,95 +145,109 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
     const photoPaths = allPhotos.map((p) => p.photoPath);
     const serializedPhotoPath = serializeReceiptPhotoPaths(photoPaths);
 
-    const record = await prisma.$transaction(async tx => {
-      const receiveItems: any[] = [];
-      const ledgerEntries: any[] = [];
-      const discrepancies: any[] = [];
-      let totalReceivedValue = 0;
+    // Fetch all products in a single query (outside transaction) so the write
+    // phase can use a batch $transaction([...]) which is compatible with
+    // PgBouncer transaction-pooling (port 6543) as well as direct (5432).
+    const productIds = lines.map((line: any) => String(line.productId));
+    const fetchedProducts = await prisma.product.findMany({ where: { id: { in: productIds } } });
+    const productMap = new Map(fetchedProducts.map((p: any) => [p.id, p]));
 
-      for (const line of lines) {
-        const product = await tx.product.findUnique({ where: { id: String(line.productId) } });
-        if (!product) throw new Error(`Product ${line.productId} is not in the active catalog.`);
-        const quantities = [line.expectedQty, line.receivedGoodQty, line.damagedMeltedQty, line.missingQty].map((value: any) => Number(value ?? 0));
-        if (quantities.some((value: number) => !Number.isInteger(value) || value < 0)) {
-          throw new Error(`Enter non-negative whole quantities for ${product.name}.`);
-        }
-        const [enteredExpected, goodQty, damagedQty, enteredMissing] = quantities;
-        if (goodQty + damagedQty + enteredMissing <= 0) {
-          throw new Error(`Enter a received, damaged, or missing quantity for ${product.name}.`);
-        }
-        const totalPhysicalAndMissing = goodQty + damagedQty + enteredMissing;
-        const expectedQty = enteredExpected > 0
-          ? Math.max(enteredExpected, totalPhysicalAndMissing)
-          : totalPhysicalAndMissing;
-        const missingQty = enteredExpected > 0
-          ? Math.max(enteredMissing, Math.max(0, enteredExpected - goodQty - damagedQty))
-          : enteredMissing;
-        const unitPrice = Number(product.dealerPrice) || Number(product.sellingPrice);
-        totalReceivedValue += goodQty * unitPrice;
-        receiveItems.push({
+    const receiveItems: any[] = [];
+    const ledgerEntries: any[] = [];
+    const discrepancies: any[] = [];
+    const stockUpdates: { id: string; goodQty: number; damagedQty: number; runningSaleable: number; runningQuarantine: number }[] = [];
+    let totalReceivedValue = 0;
+
+    for (const line of lines) {
+      const product = productMap.get(String(line.productId));
+      if (!product) throw new Error(`Product ${line.productId} is not in the active catalog.`);
+      const quantities = [line.expectedQty, line.receivedGoodQty, line.damagedMeltedQty, line.missingQty].map((value: any) => Number(value ?? 0));
+      if (quantities.some((value: number) => !Number.isInteger(value) || value < 0)) {
+        throw new Error(`Enter non-negative whole quantities for ${product.name}.`);
+      }
+      const [enteredExpected, goodQty, damagedQty, enteredMissing] = quantities;
+      if (goodQty + damagedQty + enteredMissing <= 0) {
+        throw new Error(`Enter a received, damaged, or missing quantity for ${product.name}.`);
+      }
+      const totalPhysicalAndMissing = goodQty + damagedQty + enteredMissing;
+      const expectedQty = enteredExpected > 0
+        ? Math.max(enteredExpected, totalPhysicalAndMissing)
+        : totalPhysicalAndMissing;
+      const missingQty = enteredExpected > 0
+        ? Math.max(enteredMissing, Math.max(0, enteredExpected - goodQty - damagedQty))
+        : enteredMissing;
+      const unitPrice = Number(product.dealerPrice) || Number(product.sellingPrice);
+      totalReceivedValue += goodQty * unitPrice;
+      const runningSaleable = Number(product.stock) + goodQty;
+      const runningQuarantine = Number(product.quarantineStock) + damagedQty;
+      receiveItems.push({
+        productId: product.id,
+        productName: product.name,
+        category: product.category,
+        expectedQty,
+        receivedGoodQty: goodQty,
+        damagedMeltedQty: damagedQty,
+        missingQty,
+        unitPrice,
+        notes: line.notes || null,
+      });
+      stockUpdates.push({ id: product.id, goodQty, damagedQty, runningSaleable, runningQuarantine });
+
+      if (goodQty > 0) {
+        ledgerEntries.push({
           productId: product.id,
           productName: product.name,
           category: product.category,
-          expectedQty,
-          receivedGoodQty: goodQty,
-          damagedMeltedQty: damagedQty,
-          missingQty,
-          unitPrice,
-          notes: line.notes || null,
+          movementType: 'Supplier Receiving',
+          changeQty: goodQty,
+          runningSaleable,
+          runningQuarantine,
+          reference: receivingId,
+          staffName: receiverName?.trim() || req.user?.name || 'Receiver',
+          notes: `Freezer van receipt ${poNumber.trim()}`,
         });
-
-        const updated = await tx.product.update({
-          where: { id: product.id },
-          data: { stock: { increment: goodQty }, quarantineStock: { increment: damagedQty } },
-        });
-        if (goodQty > 0) {
-          ledgerEntries.push({
-            productId: product.id,
-            productName: product.name,
-            category: product.category,
-            movementType: 'Supplier Receiving',
-            changeQty: goodQty,
-            runningSaleable: updated.stock,
-            runningQuarantine: updated.quarantineStock,
-            reference: receivingId,
-            staffName: receiverName?.trim() || req.user?.name || 'Receiver',
-            notes: `Freezer van receipt ${poNumber.trim()}`,
-          });
-        }
-        if (damagedQty > 0) {
-          const discrepancyId = `BO-${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
-          discrepancies.push({
-            id: discrepancyId,
-            deliveryRef: receivingId,
-            storeName: 'Supplier Freezer Van',
-            productId: product.id,
-            productName: product.name,
-            category: product.category,
-            quantity: damagedQty,
-            unitPrice,
-            totalDeduction: Number((damagedQty * unitPrice).toFixed(2)),
-            reason: 'Received damaged or melted from supplier freezer van',
-            reportedBy: checkerName?.trim() || req.user?.name || 'Checker',
-            disposition: 'Pending',
-            notes: `Quarantined at receipt ${poNumber.trim()}`,
-          });
-          ledgerEntries.push({
-            productId: product.id,
-            productName: product.name,
-            category: product.category,
-            movementType: 'BO Quarantine',
-            changeQty: damagedQty,
-            runningSaleable: updated.stock,
-            runningQuarantine: updated.quarantineStock,
-            reference: receivingId,
-            staffName: checkerName?.trim() || req.user?.name || 'Checker',
-            notes: `Quarantined on receipt ${poNumber.trim()}`,
-          });
-        }
       }
+      if (damagedQty > 0) {
+        const discrepancyId = `BO-${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+        discrepancies.push({
+          id: discrepancyId,
+          deliveryRef: receivingId,
+          storeName: 'Supplier Freezer Van',
+          productId: product.id,
+          productName: product.name,
+          category: product.category,
+          quantity: damagedQty,
+          unitPrice,
+          totalDeduction: Number((damagedQty * unitPrice).toFixed(2)),
+          reason: 'Received damaged or melted from supplier freezer van',
+          reportedBy: checkerName?.trim() || req.user?.name || 'Checker',
+          disposition: 'Pending',
+          notes: `Quarantined at receipt ${poNumber.trim()}`,
+        });
+        ledgerEntries.push({
+          productId: product.id,
+          productName: product.name,
+          category: product.category,
+          movementType: 'BO Quarantine',
+          changeQty: damagedQty,
+          runningSaleable,
+          runningQuarantine,
+          reference: receivingId,
+          staffName: checkerName?.trim() || req.user?.name || 'Checker',
+          notes: `Quarantined on receipt ${poNumber.trim()}`,
+        });
+      }
+    }
 
-      const received = await tx.stockReceiving.create({
+    // Batch transaction — works with PgBouncer and direct connections alike.
+    const writeBatch: any[] = stockUpdates.map((u) =>
+      prisma.product.update({
+        where: { id: u.id },
+        data: { stock: { increment: u.goodQty }, quarantineStock: { increment: u.damagedQty } },
+      }),
+    );
+    writeBatch.push(
+      prisma.stockReceiving.create({
         data: {
           id: receivingId,
           poNumber: poNumber.trim(),
@@ -256,12 +270,14 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
           },
         },
         include: { items: true, photos: { orderBy: { createdAt: 'asc' } } },
-      });
-      if (ledgerEntries.length) await tx.inventoryLedger.createMany({ data: ledgerEntries });
-      if (discrepancies.length) await tx.boDiscrepancy.createMany({ data: discrepancies });
-      if (bodegaOrderId) await tx.bodegaOrder.update({ where: { id: bodegaOrderId }, data: { status: 'Received' } });
-      return received;
-    });
+      }),
+    );
+    if (ledgerEntries.length) writeBatch.push(prisma.inventoryLedger.createMany({ data: ledgerEntries }));
+    if (discrepancies.length) writeBatch.push(prisma.boDiscrepancy.createMany({ data: discrepancies }));
+    if (bodegaOrderId) writeBatch.push(prisma.bodegaOrder.update({ where: { id: bodegaOrderId }, data: { status: 'Received' } }));
+
+    const batchResults = await prisma.$transaction(writeBatch);
+    const record = batchResults[stockUpdates.length];
 
     await recordAudit('Receive Stock', 'Stock Receiving', req.user?.name || 'Staff', {
       receivingId,
@@ -276,6 +292,188 @@ router.post('/', authenticateToken, uploadReceivingPhotos, async (req: Authentic
     if (err.message?.startsWith('Product ') || err.message?.startsWith('Enter ') || err.message?.startsWith('Received ')) {
       return res.status(400).json({ error: err.message });
     }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/receiving/:id/add-item  (Admin only — add a product to a completed receipt)
+router.put('/:id/add-item', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { productId, expectedQty, receivedGoodQty, damagedMeltedQty, missingQty, notes } = req.body;
+
+    const receiving = await prisma.stockReceiving.findUnique({ where: { id }, include: { items: true } });
+    if (!receiving) return res.status(404).json({ error: 'Stock receiving record not found.' });
+
+    const product = await prisma.product.findUnique({ where: { id: String(productId) } });
+    if (!product) return res.status(400).json({ error: `Product ${productId} is not in the active catalog.` });
+
+    if (receiving.items.some((item: any) => item.productId === product.id)) {
+      return res.status(400).json({ error: `${product.name} is already listed on this receipt. Edit its quantity instead.` });
+    }
+
+    const quantities = [expectedQty, receivedGoodQty, damagedMeltedQty, missingQty].map((v: any) => Number(v ?? 0));
+    if (quantities.some((v: number) => !Number.isInteger(v) || v < 0)) {
+      return res.status(400).json({ error: `Enter non-negative whole quantities for ${product.name}.` });
+    }
+    const [enteredExpected, goodQty, damagedQty, enteredMissing] = quantities;
+    if (goodQty + damagedQty + enteredMissing <= 0) {
+      return res.status(400).json({ error: `Enter a received, damaged, or missing quantity for ${product.name}.` });
+    }
+    const totalPhysicalAndMissing = goodQty + damagedQty + enteredMissing;
+    const resolvedExpected = enteredExpected > 0 ? Math.max(enteredExpected, totalPhysicalAndMissing) : totalPhysicalAndMissing;
+    const resolvedMissing = enteredExpected > 0
+      ? Math.max(enteredMissing, Math.max(0, enteredExpected - goodQty - damagedQty))
+      : enteredMissing;
+    const unitPrice = Number(product.dealerPrice) || Number(product.sellingPrice);
+    const addedValue = goodQty * unitPrice;
+    const runningSaleable = Number(product.stock) + goodQty;
+    const runningQuarantine = Number(product.quarantineStock) + damagedQty;
+
+    const batch: any[] = [
+      prisma.product.update({
+        where: { id: product.id },
+        data: { stock: { increment: goodQty }, quarantineStock: { increment: damagedQty } },
+      }),
+      prisma.stockReceivingItem.create({
+        data: {
+          receivingId: id,
+          productId: product.id,
+          productName: product.name,
+          category: product.category,
+          expectedQty: resolvedExpected,
+          receivedGoodQty: goodQty,
+          damagedMeltedQty: damagedQty,
+          missingQty: resolvedMissing,
+          unitPrice,
+          notes: notes || null,
+        },
+      }),
+    ];
+    const ledgerData: any[] = [];
+    if (goodQty > 0) {
+      ledgerData.push({
+        productId: product.id, productName: product.name, category: product.category,
+        movementType: 'Supplier Receiving', changeQty: goodQty,
+        runningSaleable, runningQuarantine, reference: id,
+        staffName: req.user?.name || 'Admin',
+        notes: `Added to receipt ${receiving.poNumber} by admin`,
+      });
+    }
+    if (damagedQty > 0) {
+      ledgerData.push({
+        productId: product.id, productName: product.name, category: product.category,
+        movementType: 'BO Quarantine', changeQty: damagedQty,
+        runningSaleable, runningQuarantine, reference: id,
+        staffName: req.user?.name || 'Admin',
+        notes: `Quarantined on receipt ${receiving.poNumber} (admin added)`,
+      });
+      batch.push(prisma.boDiscrepancy.create({
+        data: {
+          id: `BO-${Date.now()}-${Math.floor(Math.random() * 1000000)}`, deliveryRef: id, storeName: 'Supplier Freezer Van',
+          productId: product.id, productName: product.name, category: product.category,
+          quantity: damagedQty, unitPrice,
+          totalDeduction: Number((damagedQty * unitPrice).toFixed(2)),
+          reason: 'Received damaged or melted from supplier freezer van (admin added)',
+          reportedBy: req.user?.name || 'Admin', disposition: 'Pending',
+          notes: `Quarantined at receipt ${receiving.poNumber}`,
+        },
+      }));
+    }
+    if (ledgerData.length) batch.push(prisma.inventoryLedger.createMany({ data: ledgerData }));
+
+    const newTotal = Number(receiving.totalReceivedValue) + addedValue;
+    const hasDiscrepancy = receiving.status === 'Discrepancy Found' || damagedQty > 0 || resolvedMissing > 0;
+    batch.push(prisma.stockReceiving.update({
+      where: { id },
+      data: { totalReceivedValue: newTotal, status: hasDiscrepancy ? 'Discrepancy Found' : 'Completed' },
+    }));
+
+    await prisma.$transaction(batch);
+    await recordAudit('Add Item to Receipt', 'Stock Receiving', req.user?.name || 'Admin', {
+      receivingId: id, productId: product.id, productName: product.name, goodQty, damagedQty,
+    });
+
+    const updated = await prisma.stockReceiving.findUnique({
+      where: { id }, include: { items: true, photos: { orderBy: { createdAt: 'asc' } } },
+    });
+    res.json(updated);
+  } catch (err: any) {
+    if (err.message?.startsWith('Product ') || err.message?.startsWith('Enter ')) {
+      return res.status(400).json({ error: err.message });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/receiving/:id/items/:itemId  (Admin only — remove a mistakenly added line)
+router.delete('/:id/items/:itemId', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, itemId } = req.params;
+    const receiving = await prisma.stockReceiving.findUnique({ where: { id }, include: { items: true } });
+    if (!receiving) return res.status(404).json({ error: 'Stock receiving record not found.' });
+
+    const item = receiving.items.find((it: any) => it.id === itemId);
+    if (!item) return res.status(404).json({ error: 'Line item not found on this receipt.' });
+
+    const product = await prisma.product.findUnique({ where: { id: item.productId } });
+    const goodQty = Number(item.receivedGoodQty) || 0;
+    const damagedQty = Number(item.damagedMeltedQty) || 0;
+    const unitPrice = Number(item.unitPrice) || 0;
+    const removedValue = goodQty * unitPrice;
+    const runningSaleable = product ? Math.max(0, Number(product.stock) - goodQty) : 0;
+    const runningQuarantine = product ? Math.max(0, Number(product.quarantineStock) - damagedQty) : 0;
+
+    const batch: any[] = [];
+    if (product) {
+      batch.push(prisma.product.update({
+        where: { id: product.id },
+        data: {
+          stock: { decrement: goodQty },
+          quarantineStock: { decrement: damagedQty },
+        },
+      }));
+      const reversalLedger: any[] = [];
+      if (goodQty > 0) {
+        reversalLedger.push({
+          productId: product.id, productName: product.name, category: product.category,
+          movementType: 'Supplier Receiving', changeQty: -goodQty,
+          runningSaleable, runningQuarantine, reference: id,
+          staffName: req.user?.name || 'Admin',
+          notes: `Removed from receipt ${receiving.poNumber} by admin (reversal)`,
+        });
+      }
+      if (damagedQty > 0) {
+        reversalLedger.push({
+          productId: product.id, productName: product.name, category: product.category,
+          movementType: 'BO Quarantine', changeQty: -damagedQty,
+          runningSaleable, runningQuarantine, reference: id,
+          staffName: req.user?.name || 'Admin',
+          notes: `Quarantine removed from receipt ${receiving.poNumber} by admin (reversal)`,
+        });
+      }
+      if (reversalLedger.length) batch.push(prisma.inventoryLedger.createMany({ data: reversalLedger }));
+    }
+    batch.push(prisma.stockReceivingItem.delete({ where: { id: itemId } }));
+
+    const newTotal = Math.max(0, Number(receiving.totalReceivedValue) - removedValue);
+    const remaining = receiving.items.filter((it: any) => it.id !== itemId);
+    const hasDiscrepancy = remaining.some((it: any) => Number(it.damagedMeltedQty) > 0 || Number(it.missingQty) > 0);
+    batch.push(prisma.stockReceiving.update({
+      where: { id },
+      data: { totalReceivedValue: newTotal, status: hasDiscrepancy ? 'Discrepancy Found' : 'Completed' },
+    }));
+
+    await prisma.$transaction(batch);
+    await recordAudit('Remove Item from Receipt', 'Stock Receiving', req.user?.name || 'Admin', {
+      receivingId: id, itemId, productId: item.productId, productName: item.productName, goodQty, damagedQty,
+    });
+
+    const updated = await prisma.stockReceiving.findUnique({
+      where: { id }, include: { items: true, photos: { orderBy: { createdAt: 'asc' } } },
+    });
+    res.json(updated);
+  } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });

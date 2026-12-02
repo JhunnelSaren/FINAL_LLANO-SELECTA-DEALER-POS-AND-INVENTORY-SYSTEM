@@ -167,6 +167,7 @@ export interface StockReceivingItem {
   id: string;
   productId: string;
   productName: string;
+  category?: string | null;
   expectedQty: number;
   receivedGoodQty: number;
   damagedMeltedQty: number;

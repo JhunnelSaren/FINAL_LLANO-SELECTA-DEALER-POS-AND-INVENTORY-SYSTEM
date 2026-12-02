@@ -296,6 +296,7 @@ function parseReceiptPhotos(record: StockReceiving): string[] {
 // ─── STOCK RECEIVING TAB ─────────────────────────────────────────────────────
 function StockReceivingTab() {
   const { showToast } = useToast();
+  const { isAdmin } = useAuth();
   const [records, setRecords] = useState<StockReceiving[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -315,6 +316,15 @@ function StockReceivingTab() {
   const [selectedProductId, setSelectedProductId] = useState('');
   const [addQty, setAddQty] = useState<number | string>(1);
   const [items, setItems] = useState<{ productId: string; expectedQty: number; receivedGoodQty: number; damagedMeltedQty: number; missingQty: number; notes: string }[]>([]);
+  // Edit (admin) state — add/remove products on a completed receipt
+  const [editRecord, setEditRecord] = useState<StockReceiving | null>(null);
+  const [editSelectedCategory, setEditSelectedCategory] = useState('ALL');
+  const [editSelectedProductId, setEditSelectedProductId] = useState('');
+  const [editAddQty, setEditAddQty] = useState<number | string>(1);
+  const [editGoodQty, setEditGoodQty] = useState<number | string>(1);
+  const [editDamagedQty, setEditDamagedQty] = useState<number | string>(0);
+  const [editMissingQty, setEditMissingQty] = useState<number | string>(0);
+  const [editSubmitting, setEditSubmitting] = useState(false);
 
   const refreshCatalog = useCallback(async () => {
     try {
@@ -441,7 +451,7 @@ function StockReceivingTab() {
 
   return <div className="space-y-4">
     <div className="flex justify-between items-center"><h3 className="text-sm font-semibold text-slate-600">{records.length} stock receipt(s)</h3><button onClick={() => { void refreshCatalog(); setShowForm(true); }} className="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-rose-700 flex items-center gap-2"><Plus className="h-4 w-4" />Receive Freezer Van Stock</button></div>
-    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Items</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Status</th><th className="text-center px-4 py-3">Receipts</th></tr></thead><tbody>{loading ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => {
+    <div className="bg-white rounded-xl border overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3">Receipt #</th><th className="text-left px-4 py-3">Received</th><th className="text-left px-4 py-3">Van</th><th className="text-left px-4 py-3">Receiver</th><th className="text-right px-4 py-3">Items</th><th className="text-right px-4 py-3">Value</th><th className="text-center px-4 py-3">Status</th><th className="text-center px-4 py-3">Receipts</th>{isAdmin && <th className="text-center px-4 py-3">Actions</th>}</tr></thead><tbody>{loading ? <tr><td colSpan={isAdmin ? 9 : 8} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : records.length === 0 ? <tr><td colSpan={isAdmin ? 9 : 8} className="px-4 py-8 text-center text-slate-400">No receiving history</td></tr> : records.map(record => {
       const photos = parseReceiptPhotos(record);
       const itemLines = record.items || [];
       const totalUnits = itemLines.reduce((sum, item) => sum + (Number(item.receivedGoodQty) || 0), 0);
@@ -462,6 +472,13 @@ function StockReceivingTab() {
               </button>
             ) : '—'}
           </td>
+          {isAdmin && (
+            <td className="px-4 py-3 text-center">
+              <button type="button" onClick={() => { setEditRecord(record); setEditSelectedCategory('ALL'); setEditSelectedProductId(''); setEditGoodQty(1); setEditDamagedQty(0); setEditMissingQty(0); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition">
+                Edit
+              </button>
+            </td>
+          )}
         </tr>
       );
     })}</tbody></table></div>
@@ -508,6 +525,159 @@ function StockReceivingTab() {
         </div>
       </div>
     )}
+
+    {/* Edit Receipt Modal (Admin only — add/remove products) */}
+    {editRecord && isAdmin && (() => {
+      const activeProducts = products.filter(p => p.isActive !== false);
+      const editCategories = [...new Set(activeProducts.map(p => p.category).filter(Boolean))].sort();
+      const editSelectable = activeProducts.filter(
+        p => !(editRecord.items || []).some(it => it.productId === p.id)
+          && (editSelectedCategory === 'ALL' || p.category === editSelectedCategory),
+      );
+      const handleAddItem = async () => {
+        if (!editSelectedProductId) { showToast('Choose a product to add.', 'warning'); return; }
+        const good = Number(editGoodQty) || 0;
+        const damaged = Number(editDamagedQty) || 0;
+        const missing = Number(editMissingQty) || 0;
+        if (good + damaged + missing <= 0) { showToast('Enter a good, damaged, or missing quantity.', 'warning'); return; }
+        setEditSubmitting(true);
+        try {
+          const updated = await apiRequest<StockReceiving>(`/receiving/${editRecord.id}/add-item`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              productId: editSelectedProductId,
+              expectedQty: good + damaged + missing,
+              receivedGoodQty: good,
+              damagedMeltedQty: damaged,
+              missingQty: missing,
+              notes: '',
+            }),
+          });
+          setEditRecord(updated);
+          setRecords(prev => prev.map(r => r.id === updated.id ? updated : r));
+          setEditSelectedProductId('');
+          setEditGoodQty(1); setEditDamagedQty(0); setEditMissingQty(0);
+          showToast('Product added to receipt and inventory updated.', 'success');
+          void refreshCatalog();
+        } catch (e: any) { showToast(e.message, 'error'); }
+        finally { setEditSubmitting(false); }
+      };
+      const handleRemoveItem = async (itemId: string, productName: string) => {
+        if (!window.confirm(`Remove ${productName} from this receipt? Stock will be reversed.`)) return;
+        setEditSubmitting(true);
+        try {
+          const updated = await apiRequest<StockReceiving>(`/receiving/${editRecord.id}/items/${itemId}`, { method: 'DELETE' });
+          setEditRecord(updated);
+          setRecords(prev => prev.map(r => r.id === updated.id ? updated : r));
+          showToast(`${productName} removed. Stock reversed.`, 'success');
+          void refreshCatalog();
+        } catch (e: any) { showToast(e.message, 'error'); }
+        finally { setEditSubmitting(false); }
+      };
+      return (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setEditRecord(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-bold">Edit Receipt — {editRecord.poNumber}</h3>
+                <p className="text-xs text-slate-500">Add forgotten products or remove mistakenly added lines. Stock adjusts automatically.</p>
+              </div>
+              <button onClick={() => setEditRecord(null)}><X className="h-5 w-5 text-slate-400" /></button>
+            </div>
+            <div className="p-6 space-y-4">
+              {/* Current items */}
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b">
+                    <tr>
+                      <th className="text-left px-3 py-2">Product</th>
+                      <th className="px-2 py-2 text-right">Good</th>
+                      <th className="px-2 py-2 text-right">Damaged</th>
+                      <th className="px-2 py-2 text-right">Missing</th>
+                      <th className="px-2 py-2 text-right">Unit Price</th>
+                      <th className="w-16" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(editRecord.items || []).length === 0 ? (
+                      <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-400 text-xs">No items on this receipt yet.</td></tr>
+                    ) : (editRecord.items || []).map((item) => (
+                      <tr key={item.id} className="border-b last:border-b-0">
+                        <td className="px-3 py-2">
+                          <span className="text-[11px] font-bold text-rose-700 uppercase">{item.category || '—'}</span>
+                          <span className="mx-1.5 text-slate-300">·</span>
+                          <span className="font-medium text-slate-800">{item.productName}</span>
+                        </td>
+                        <td className="px-2 py-2 text-right font-semibold text-emerald-700">{item.receivedGoodQty}</td>
+                        <td className="px-2 py-2 text-right font-semibold text-amber-700">{item.damagedMeltedQty}</td>
+                        <td className="px-2 py-2 text-right font-semibold text-rose-700">{item.missingQty}</td>
+                        <td className="px-2 py-2 text-right">{formatPeso(item.unitPrice)}</td>
+                        <td className="px-2 py-2 text-center">
+                          <button type="button" disabled={editSubmitting} onClick={() => handleRemoveItem(item.id, item.productName)} className="text-rose-500 hover:text-rose-700 disabled:opacity-50">
+                            <X className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Add product form */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <h4 className="text-sm font-semibold text-slate-700">Add a Product to This Receipt</h4>
+                <div className="flex flex-col sm:flex-row gap-2.5 items-end">
+                  <div className="sm:w-48">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                    <select value={editSelectedCategory} onChange={e => { setEditSelectedCategory(e.target.value); setEditSelectedProductId(''); }} className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="ALL">All Categories ({editCategories.length})</option>
+                      {editCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Product</label>
+                    <select value={editSelectedProductId} onChange={e => setEditSelectedProductId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="">Choose product / flavor...</option>
+                      {editSelectedCategory === 'ALL'
+                        ? editCategories.map(cat => {
+                            const catProducts = editSelectable.filter(p => p.category === cat);
+                            if (catProducts.length === 0) return null;
+                            return (
+                              <optgroup key={cat} label={cat}>
+                                {catProducts.map(p => <option key={p.id} value={p.id}>{p.flavor || p.name} ({p.sku})</option>)}
+                              </optgroup>
+                            );
+                          })
+                        : editSelectable.map(p => <option key={p.id} value={p.id}>{p.flavor || p.name} ({p.sku})</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-emerald-700 mb-1">Good Qty</label>
+                    <input type="number" min={0} step={1} value={editGoodQty} onFocus={e => e.target.select()} onChange={e => setEditGoodQty(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} className="w-full border rounded-lg px-3 py-2 text-sm text-right font-semibold" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-amber-700 mb-1">Damaged</label>
+                    <input type="number" min={0} step={1} value={editDamagedQty} onFocus={e => e.target.select()} onChange={e => setEditDamagedQty(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} className="w-full border rounded-lg px-3 py-2 text-sm text-right font-semibold" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-rose-700 mb-1">Missing</label>
+                    <input type="number" min={0} step={1} value={editMissingQty} onFocus={e => e.target.select()} onChange={e => setEditMissingQty(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} className="w-full border rounded-lg px-3 py-2 text-sm text-right font-semibold" />
+                  </div>
+                </div>
+                <button type="button" disabled={!editSelectedProductId || editSubmitting} onClick={handleAddItem} className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition">
+                  <Plus className="h-4 w-4" />{editSubmitting ? 'Adding...' : 'Add to Receipt'}
+                </button>
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t flex justify-end gap-3">
+              <button onClick={() => setEditRecord(null)} className="px-4 py-2 border rounded-lg text-sm">Close</button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
 
     {showForm && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}><div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
       <div className="px-6 py-4 border-b flex justify-between"><h3 className="text-lg font-bold">Receive Freezer Van Stock</h3><button onClick={() => setShowForm(false)}><X className="h-5 w-5 text-slate-400" /></button></div>
