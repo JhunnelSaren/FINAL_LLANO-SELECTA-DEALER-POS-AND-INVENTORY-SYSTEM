@@ -69,7 +69,7 @@ function AppContent() {
         {displayedTab === 'orders-delivery' && <OrdersDelivery activeSubTab={ordersSubTab} setActiveSubTab={setOrdersSubTab} onOpenReconciliation={() => { setSalesReportsSubTab('collection'); setActiveTab('sales-reports') }} />}
         {displayedTab === 'inventory' && <Inventory />}
         {displayedTab === 'stores-freezers' && isAdmin && <StoresFreezers />}
-        {displayedTab === 'sales-reports' && <SalesReports activeTab={isAdmin ? salesReportsSubTab : 'collection'} setActiveTab={setSalesReportsSubTab} />}
+        {displayedTab === 'sales-reports' && <SalesReports activeTab={salesReportsSubTab} setActiveTab={setSalesReportsSubTab} />}
         {displayedTab === 'settings' && isAdmin && <Settings />}
       </main>
     </div>

@@ -1889,9 +1889,10 @@ export default function SalesReports({ activeTab: controlledTab, setActiveTab: c
   const { isAdmin } = useAuth();
   const [internalTab, setInternalTab] = useState<TabId>('receipts');
   const requestedTab = controlledTab ?? internalTab;
-  const activeTab = isAdmin || requestedTab === 'collection' ? requestedTab : 'collection';
+  const staffAllowedTabs: TabId[] = ['receipts', 'collection'];
+  const activeTab = isAdmin || staffAllowedTabs.includes(requestedTab) ? requestedTab : 'receipts';
   const setActiveTab = controlledSetTab ?? setInternalTab;
-  const visibleTabs = isAdmin ? TABS : TABS.filter(tab => tab.id === 'collection');
+  const visibleTabs = isAdmin ? TABS : TABS.filter(tab => staffAllowedTabs.includes(tab.id));
 
   return (
     <div className="min-h-screen bg-gray-50">

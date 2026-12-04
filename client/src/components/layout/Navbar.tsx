@@ -168,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   ];
   const visibleNavItems = isAdmin
     ? navItems
-    : navItems.filter(item => item.id !== 'stores-freezers').map(item => item.id === 'sales-reports' ? { ...item, label: 'Daily Collection' } : item);
+    : navItems.filter(item => item.id !== 'stores-freezers');
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm no-print">

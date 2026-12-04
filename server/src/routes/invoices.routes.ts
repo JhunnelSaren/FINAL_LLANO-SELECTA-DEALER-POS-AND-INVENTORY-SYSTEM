@@ -130,18 +130,27 @@ router.post('/:id/payments', authenticateToken, async (req: AuthenticatedRequest
     }
 
     const paymentStatus = paymentMethod === 'Check' ? (checkStatus || 'Pending') : 'Cleared';
-    const { payment, updatedInvoice } = await prisma.$transaction(async tx => {
-      const currentInvoice = await tx.customerInvoice.findUnique({ where: { id }, include: { payments: true } });
-      if (!currentInvoice) throw new Error('INVOICE_NOT_FOUND');
-      if (payAmount > Number(currentInvoice.balanceRemaining)) throw new Error('PAYMENT_EXCEEDS_BALANCE');
-      if (referenceNumber?.trim()) {
-        const duplicateReference = await tx.paymentTransaction.findFirst({ where: { referenceNumber: referenceNumber.trim() } });
-        if (duplicateReference) throw new Error('DUPLICATE_PAYMENT_REFERENCE');
-      }
-      const createdPayment = await tx.paymentTransaction.create({
+    const customer = await prisma.customer.findUnique({
+      where: { id: invoice.customerId },
+      select: { currentBalance: true },
+    });
+
+    const oldRecordedTotal = invoice.payments.reduce((sum, row) => sum + Number(row.amount), 0);
+    const oldClearedTotal = invoice.payments.reduce(
+      (sum, row) => sum + ((row.paymentMethod !== 'Check' || row.checkStatus === 'Cleared') ? Number(row.amount) : 0),
+      0,
+    );
+    const unrecordedPaid = Math.max(0, Number(invoice.totalPaid) - oldRecordedTotal);
+    const newTotalPaid = Number((unrecordedPaid + oldClearedTotal + (paymentStatus === 'Cleared' ? payAmount : 0)).toFixed(2));
+    const balance = Math.max(0, Number((Number(invoice.netAmountDue) - newTotalPaid).toFixed(2)));
+    const newPaymentStatus = balance <= 0 ? 'Paid' : newTotalPaid > 0 ? 'Partial' : 'Unpaid';
+
+    // Use batch $transaction([...]) for PgBouncer (port 6543) compatibility.
+    const writeBatch: any[] = [
+      prisma.paymentTransaction.create({
         data: {
-          invoiceId: currentInvoice.id,
-          customerId: currentInvoice.customerId,
+          invoiceId: invoice.id,
+          customerId: invoice.customerId,
           amount: payAmount,
           paymentMethod,
           referenceNumber: referenceNumber?.trim() || null,
@@ -151,21 +160,29 @@ router.post('/:id/payments', authenticateToken, async (req: AuthenticatedRequest
           collectedBy: req.user?.name || 'Staff',
           notes: notes || null,
         },
-      });
-      const oldRecordedTotal = currentInvoice.payments.reduce((sum, row) => sum + Number(row.amount), 0);
-      const oldClearedTotal = currentInvoice.payments.reduce((sum, row) => sum + ((row.paymentMethod !== 'Check' || row.checkStatus === 'Cleared') ? Number(row.amount) : 0), 0);
-      const unrecordedPaid = Math.max(0, Number(currentInvoice.totalPaid) - oldRecordedTotal);
-      const newTotalPaid = Number((unrecordedPaid + oldClearedTotal + (paymentStatus === 'Cleared' ? payAmount : 0)).toFixed(2));
-      const balance = Math.max(0, Number((Number(currentInvoice.netAmountDue) - newTotalPaid).toFixed(2)));
-      const updated = await tx.customerInvoice.update({
-        where: { id },
-        data: { totalPaid: newTotalPaid, balanceRemaining: balance, paymentStatus: balance <= 0 ? 'Paid' : newTotalPaid > 0 ? 'Partial' : 'Unpaid' },
+      }),
+      prisma.customerInvoice.update({
+        where: { id, totalPaid: invoice.totalPaid, balanceRemaining: invoice.balanceRemaining },
+        data: { totalPaid: newTotalPaid, balanceRemaining: balance, paymentStatus: newPaymentStatus },
         include: { payments: true },
-      });
-      const customer = await tx.customer.findUnique({ where: { id: currentInvoice.customerId }, select: { currentBalance: true } });
-      if (customer) await tx.customer.update({ where: { id: currentInvoice.customerId }, data: { currentBalance: Math.max(0, Number((Number(customer.currentBalance) - (newTotalPaid - Number(currentInvoice.totalPaid))).toFixed(2))) } });
-      return { payment: createdPayment, updatedInvoice: updated };
-    });
+      }),
+    ];
+    if (customer) {
+      const updatedCustomerBalance = Math.max(
+        0,
+        Number((Number(customer.currentBalance) - (newTotalPaid - Number(invoice.totalPaid))).toFixed(2)),
+      );
+      writeBatch.push(
+        prisma.customer.update({
+          where: { id: invoice.customerId },
+          data: { currentBalance: updatedCustomerBalance },
+        }),
+      );
+    }
+
+    const batchResults = await prisma.$transaction(writeBatch);
+    const payment = batchResults[0];
+    const updatedInvoice = batchResults[1];
 
     await recordAudit('Record Payment', 'Sales & Reports', req.user?.name || 'Staff', {
       invoiceNumber: invoice.invoiceNumber,
@@ -175,9 +192,12 @@ router.post('/:id/payments', authenticateToken, async (req: AuthenticatedRequest
 
     res.status(201).json({ payment, invoice: updatedInvoice });
   } catch (err: any) {
-    if (err.message === 'INVOICE_NOT_FOUND') return res.status(404).json({ error: 'Invoice not found.' });
-    if (err.message === 'PAYMENT_EXCEEDS_BALANCE') return res.status(400).json({ error: 'Payment amount cannot exceed the remaining invoice balance.' });
-    if (err.message === 'DUPLICATE_PAYMENT_REFERENCE') return res.status(409).json({ error: `Payment reference "${referenceNumber}" already exists in the system.` });
+    if (err?.code === 'P2025') {
+      return res.status(409).json({ error: 'This invoice was updated by another request. Please refresh and try again.' });
+    }
+    if (err?.code === 'P2002') {
+      return res.status(409).json({ error: `Payment reference "${referenceNumber}" already exists in the system.` });
+    }
     res.status(500).json({ error: err.message });
   }
 });
