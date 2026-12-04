@@ -37,7 +37,7 @@ router.get('/', authenticateToken, async (req, res: Response) => {
         stops: {
           include: {
             items: true,
-            customer: { select: { currentBalance: true } },
+            customer: { select: { currentBalance: true, ownerName: true, contact: true, address: true, area: true, subArea: true, purok: true } },
             invoice: {
               include: { payments: true },
             },
@@ -65,7 +65,7 @@ router.get('/:id', authenticateToken, async (req, res: Response) => {
         stops: {
           include: {
             items: true,
-            customer: { select: { currentBalance: true } },
+            customer: { select: { currentBalance: true, ownerName: true, contact: true, address: true, area: true, subArea: true, purok: true } },
             invoice: {
               include: { payments: true },
             },

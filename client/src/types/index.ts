@@ -208,7 +208,15 @@ export interface DeliveryStop {
   recipientName?: string | null;
   deliveredAt?: string | null;
   notes?: string | null;
-  customer?: { currentBalance: number };
+  customer?: {
+    currentBalance: number;
+    ownerName?: string | null;
+    contact?: string | null;
+    address?: string | null;
+    area?: string;
+    subArea?: string | null;
+    purok?: string | null;
+  };
   items: DeliveryItem[];
   invoice?: CustomerInvoice | null;
 }

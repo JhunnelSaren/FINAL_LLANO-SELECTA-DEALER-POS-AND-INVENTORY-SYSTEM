@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ClipboardList, Package, Truck, Plus, Download, Search, X, Loader2, Upload, Image as ImageIcon, AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ClipboardList, Package, Truck, Plus, Download, Search, X, Loader2, Upload, Image as ImageIcon, AlertTriangle, CheckCircle2, ExternalLink, Printer } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/Toast';
 import { apiRequest, getAuthToken } from '../utils/api';
@@ -844,6 +845,192 @@ function StockReceivingTab() {
   </div>;
 }
 
+function RunBoxReceiptsModal({ run, onClose }: { run: DeliveryRun; onClose: () => void }) {
+  const stops = run.stops || [];
+
+  const renderStoreReceipt = (stop: DeliveryRun['stops'][number], index: number) => {
+    const locationParts = [
+      stop.customer?.area || run.area || run.route,
+      stop.customer?.subArea,
+      stop.customer?.purok,
+      stop.customer?.address,
+    ].filter(Boolean);
+    const totalUnits = (stop.items || []).reduce((sum, item) => sum + (Number(item.loadedQty) || 0), 0);
+    const orderSubtotal = (stop.items || []).reduce(
+      (sum, item) => sum + (Number(item.loadedQty) || 0) * (Number(item.unitPrice) || 0),
+      0,
+    );
+    const previousBalance = Number(stop.customer?.currentBalance || 0);
+    const totalWithPrevBalance = orderSubtotal + previousBalance;
+
+    return (
+      <div
+        key={stop.id}
+        className={`border border-slate-300 rounded-xl p-5 bg-white text-slate-900 ${
+          index < stops.length - 1 ? 'print-page-break' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-slate-300 pb-3 mb-3">
+          <div>
+            <p className="text-base font-black tracking-tight text-slate-900">LLANO SELECTA DEALER</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+              Box Packing &amp; Store Delivery Receipt
+            </p>
+          </div>
+          <div className="text-right text-xs font-mono">
+            <p className="font-bold text-slate-800">{run.runNumber}</p>
+            <p className="text-slate-600">
+              Stop {index + 1} of {stops.length} · {formatDate(run.deliveryDate)}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg bg-slate-50 border border-slate-200 p-3 mb-3 text-xs">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Attach To Store Boxes</p>
+            <p className="text-sm font-black text-slate-900 mt-0.5">{stop.storeName}</p>
+            {stop.customer?.ownerName && (
+              <p className="text-slate-700">Owner/Contact: {stop.customer.ownerName}{stop.customer.contact ? ` · ${stop.customer.contact}` : ''}</p>
+            )}
+            {!stop.customer?.ownerName && stop.customer?.contact && (
+              <p className="text-slate-700">Contact: {stop.customer.contact}</p>
+            )}
+            {locationParts.length > 0 && (
+              <p className="text-slate-600 mt-0.5">{locationParts.join(' · ')}</p>
+            )}
+          </div>
+          <div className="sm:text-right space-y-0.5 text-slate-600">
+            <p><span className="font-semibold text-slate-800">Area / Route:</span> {run.area || run.route}</p>
+            <p><span className="font-semibold text-slate-800">Driver:</span> {run.driver}</p>
+            <p><span className="font-semibold text-slate-800">Vehicle:</span> {run.vehicle || 'Bongo Refrigerated Van'}</p>
+            <p><span className="font-semibold text-slate-800">Loaders:</span> {[run.loader1, run.loader2].filter(Boolean).join(', ')}</p>
+          </div>
+        </div>
+
+        <table className="w-full text-xs border-collapse mb-3">
+          <thead>
+            <tr className="border-b border-slate-300 text-slate-600">
+              <th className="py-1.5 text-left font-bold">Product</th>
+              <th className="py-1.5 text-left font-bold">Category</th>
+              <th className="py-1.5 text-right font-bold">Qty</th>
+              <th className="py-1.5 text-right font-bold">Unit Price</th>
+              <th className="py-1.5 text-right font-bold">Amount</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {(stop.items || []).map(item => (
+              <tr key={item.id}>
+                <td className="py-1.5 pr-2 font-medium text-slate-900">{item.productName}</td>
+                <td className="py-1.5 pr-2 text-slate-600">{item.category || '—'}</td>
+                <td className="py-1.5 text-right font-bold text-slate-900">{item.loadedQty}</td>
+                <td className="py-1.5 text-right text-slate-700">{formatPeso(Number(item.unitPrice) || 0)}</td>
+                <td className="py-1.5 text-right font-semibold text-slate-900">
+                  {formatPeso((Number(item.loadedQty) || 0) * (Number(item.unitPrice) || 0))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="border-t border-dashed border-slate-300 pt-2.5 space-y-1 text-xs">
+          <div className="flex justify-between text-slate-600">
+            <span>Total Items / Units Packed ({stop.items?.length || 0} line{stop.items?.length === 1 ? '' : 's'})</span>
+            <span className="font-bold text-slate-900">{totalUnits} unit(s)</span>
+          </div>
+          <div className="flex justify-between text-slate-700">
+            <span>Order Subtotal</span>
+            <span className="font-bold text-slate-900">{formatPeso(orderSubtotal)}</span>
+          </div>
+          {previousBalance > 0 && (
+            <>
+              <div className="flex justify-between text-amber-800">
+                <span>Previous Balance</span>
+                <span className="font-semibold">{formatPeso(previousBalance)}</span>
+              </div>
+              <div className="flex justify-between text-sm font-black text-rose-700 pt-1 border-t border-slate-200">
+                <span>Total Amount Due (incl. Prev. Bal.)</span>
+                <span>{formatPeso(totalWithPrevBalance)}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>Checked / Packed by: ____________________</span>
+          <span>Store Received by: ____________________</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 no-print" onClick={onClose}>
+        <div
+          className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Store Box Receipts — {run.runNumber}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {stops.length} store receipt(s) for {run.area || run.route} · Attach each receipt to the store&apos;s boxes
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                disabled={stops.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
+              >
+                <Printer className="h-4 w-4" />
+                Print All Receipts ({stops.length})
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close print preview"
+                className="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-y-auto p-6 space-y-5 bg-slate-100/70">
+            {stops.length === 0 ? (
+              <p className="text-center py-8 text-sm text-slate-500">No stores found in this delivery run.</p>
+            ) : (
+              stops.map((stop, index) => renderStoreReceipt(stop, index))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div className="print-only bg-white p-6 space-y-6">
+            {stops.map((stop, index) => renderStoreReceipt(stop, index))}
+            <style>{`
+              @media print {
+                body > *:not(.print-only) { display: none !important; }
+                .print-only { display: block !important; position: static !important; width: 100% !important; }
+                .print-page-break { break-after: page; page-break-after: always; }
+              }
+              @media screen {
+                .print-only { display: none !important; }
+              }
+            `}</style>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 function PrepareLoadTab() {
   const { showToast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -853,6 +1040,7 @@ function PrepareLoadTab() {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [dispatchingRunId, setDispatchingRunId] = useState<string | null>(null);
+  const [printRun, setPrintRun] = useState<DeliveryRun | null>(null);
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
   const [area, setArea] = useState('Valencia');
   const [driver, setDriver] = useState('');
@@ -986,18 +1174,30 @@ function PrepareLoadTab() {
               </p>
             )}
           </div>
-          <button
-            onClick={() => handleDispatch(run.id)}
-            disabled={blocked || dispatchingRunId === run.id}
-            title={blocked ? 'Receive missing stock before dispatching this run' : 'Dispatch this delivery run'}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition ${blocked || dispatchingRunId === run.id ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
-          >
-            {blocked ? 'Waiting for Stock' : dispatchingRunId === run.id ? 'Dispatching…' : 'Dispatch'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPrintRun(run)}
+              title="Print box receipts for all stores in this delivery run"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Printer className="h-4 w-4 text-rose-600" />
+              Print Receipt
+            </button>
+            <button
+              onClick={() => handleDispatch(run.id)}
+              disabled={blocked || dispatchingRunId === run.id}
+              title={blocked ? 'Receive missing stock before dispatching this run' : 'Dispatch this delivery run'}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition ${blocked || dispatchingRunId === run.id ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
+            >
+              {blocked ? 'Waiting for Stock' : dispatchingRunId === run.id ? 'Dispatching…' : 'Dispatch'}
+            </button>
+          </div>
         </div>
       );
     })}</div>}
     {showForm && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}><div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full" onClick={e => e.stopPropagation()}><div className="px-6 py-4 border-b flex justify-between"><h3 className="text-lg font-bold">Create {area} Delivery Run</h3><button onClick={() => setShowForm(false)}><X className="h-5 w-5 text-slate-400" /></button></div><div className="p-6 space-y-4"><p className="text-sm text-slate-600">Selected: <strong>{selectedBookings.length}</strong> booking(s) in {area}</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label className="block text-sm font-semibold mb-1">Driver *</label><input value={driver} onChange={e => setDriver(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div><div><label className="block text-sm font-semibold mb-1">Loader 1 *</label><input value={loader1} onChange={e => setLoader1(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div><div><label className="block text-sm font-semibold mb-1">Loader 2 *</label><input value={loader2} onChange={e => setLoader2(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div></div></div><div className="px-6 py-4 border-t flex justify-end gap-3"><button onClick={() => setShowForm(false)} className="px-4 py-2 border rounded-lg text-sm">Cancel</button><button onClick={handleCreateRun} disabled={submitting} className="px-6 py-2 bg-rose-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{submitting ? 'Creating…' : 'Create Run'}</button></div></div></div>}
+    {printRun && <RunBoxReceiptsModal run={printRun} onClose={() => setPrintRun(null)} />}
   </div>;
 }
 function DeliveryTab({ onOpenReconciliation }: { onOpenReconciliation?: () => void }) {
