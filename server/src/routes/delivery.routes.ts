@@ -339,34 +339,73 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
   }
 });
 
-// POST /api/delivery-stops/:stopId/record (Record actual delivery results, bill, payment)
+// POST /api/delivery-stops/:stopId/fail (Record failed / backload stop)
 router.post('/stops/:stopId/fail', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   const { stopId } = req.params;
   const reason = String(req.body.reason || '').trim();
   if (!reason) return res.status(400).json({ error: 'Enter why this store could not receive the delivery.' });
   try {
     const now = new Date();
-    const failedStop = await prisma.$transaction(async tx => {
-      const stop = await tx.deliveryStop.findUnique({ where: { id: stopId }, include: { items: true, deliveryRun: true } });
-      if (!stop) throw new DeliveryWorkflowError(404, 'Delivery stop not found.');
-      if (stop.deliveryRun.status !== 'In Transit') throw new DeliveryWorkflowError(409, 'Backloads can only be recorded for a dispatched run.');
-      if (stop.status !== 'Pending' && stop.status !== 'In Progress') {
-        throw new DeliveryWorkflowError(409, `This stop has already been recorded as ${stop.status}.`);
-      }
+    const stop = await prisma.deliveryStop.findUnique({ where: { id: stopId }, include: { items: true, deliveryRun: true } });
+    if (!stop) throw new DeliveryWorkflowError(404, 'Delivery stop not found.');
+    if (stop.deliveryRun.status !== 'In Transit') throw new DeliveryWorkflowError(409, 'Backloads can only be recorded for a dispatched run.');
+    if (stop.status !== 'Pending' && stop.status !== 'In Progress') {
+      throw new DeliveryWorkflowError(409, `This stop has already been recorded as ${stop.status}.`);
+    }
 
-      for (const item of stop.items) {
-        await tx.deliveryItem.update({ where: { id: item.id }, data: { acceptedQty: 0, missingQty: 0, boRefusedQty: 0, intactReturnedQty: item.loadedQty } });
-      }
-      const updated = await tx.deliveryStop.update({ where: { id: stopId }, data: { status: 'Failed', notes: reason, deliveredAt: now }, include: { items: true } });
-      await tx.booking.update({ where: { id: stop.bookingId }, data: { status: 'Backload' } });
-      const pending = await tx.deliveryStop.count({ where: { deliveryRunId: stop.deliveryRunId, status: { in: ['Pending', 'In Progress'] } } });
-      if (pending === 0) await tx.deliveryRun.update({ where: { id: stop.deliveryRunId }, data: { status: 'Delivered', completedAt: now } });
-      return updated;
+    const otherPendingCount = await prisma.deliveryStop.count({
+      where: { deliveryRunId: stop.deliveryRunId, id: { not: stopId }, status: { in: ['Pending', 'In Progress'] } },
     });
+
+    // Use batch $transaction([...]) for PgBouncer (port 6543) compatibility.
+    const writeBatch: any[] = stop.items.map((item) =>
+      prisma.deliveryItem.update({
+        where: { id: item.id },
+        data: { acceptedQty: 0, missingQty: 0, boRefusedQty: 0, intactReturnedQty: item.loadedQty },
+      }),
+    );
+    const stopUpdateIndex = writeBatch.length;
+    writeBatch.push(
+      prisma.deliveryStop.update({
+        where: { id: stopId, status: stop.status },
+        data: { status: 'Failed', notes: reason, deliveredAt: now },
+        include: { items: true },
+      }),
+    );
+    writeBatch.push(
+      prisma.booking.update({
+        where: { id: stop.bookingId },
+        data: { status: 'Backload' },
+      }),
+    );
+    if (otherPendingCount === 0) {
+      writeBatch.push(
+        prisma.deliveryRun.update({
+          where: { id: stop.deliveryRunId },
+          data: { status: 'Delivered', completedAt: now },
+        }),
+      );
+    }
+
+    const batchResults = await prisma.$transaction(writeBatch);
+    const failedStop = batchResults[stopUpdateIndex];
+
+    // Safety check in case two stops on the same run finished concurrently.
+    const remainingAfter = await prisma.deliveryStop.count({
+      where: { deliveryRunId: stop.deliveryRunId, status: { in: ['Pending', 'In Progress'] } },
+    });
+    if (remainingAfter === 0) {
+      await prisma.deliveryRun.updateMany({
+        where: { id: stop.deliveryRunId, status: 'In Transit' },
+        data: { status: 'Delivered', completedAt: now },
+      });
+    }
+
     await recordAudit('Delivery Failed / Backload', 'Delivery', req.user?.name || 'Staff', { stopId, reason });
-    res.json({ success: true, stop: failedStop, backloadUnits: failedStop.items.reduce((sum, item) => sum + item.intactReturnedQty, 0) });
+    res.json({ success: true, stop: failedStop, backloadUnits: failedStop.items.reduce((sum: number, item: any) => sum + item.intactReturnedQty, 0) });
   } catch (err: any) {
     if (err instanceof DeliveryWorkflowError) return res.status(err.statusCode).json({ error: err.message });
+    if (err?.code === 'P2025') return res.status(409).json({ error: 'This delivery stop has already been recorded or modified.' });
     console.error('Failed to record delivery backload:', err);
     res.status(500).json({ error: err.message });
   }
@@ -423,164 +462,173 @@ router.post('/stops/:stopId/record', authenticateToken, async (req: Authenticate
     if (!Array.isArray(deliveredLines)) {
       return res.status(400).json({ error: 'Enter delivery results for every loaded product.' });
     }
-    const result = await prisma.$transaction(async tx => {
-      const stop = await tx.deliveryStop.findUnique({
-        where: { id: stopId },
-        include: { deliveryRun: true, items: true, invoice: true },
+
+    const stop = await prisma.deliveryStop.findUnique({
+      where: { id: stopId },
+      include: { deliveryRun: true, items: true, invoice: true },
+    });
+    if (!stop) throw new DeliveryWorkflowError(404, 'Delivery stop not found.');
+    if (stop.deliveryRun.status !== 'In Transit') {
+      throw new DeliveryWorkflowError(409, 'Delivery results can only be recorded for a dispatched run.');
+    }
+    if (stop.status !== 'Pending' && stop.status !== 'In Progress') {
+      throw new DeliveryWorkflowError(409, `This stop has already been recorded as ${stop.status}.`);
+    }
+    if (stop.invoice) throw new DeliveryWorkflowError(409, 'This stop already has an invoice and cannot be recorded again.');
+    if (deliveredLines.length !== stop.items.length) {
+      throw new DeliveryWorkflowError(400, 'Enter delivery results for every loaded product.');
+    }
+
+    const customer = await prisma.customer.findUnique({ where: { id: stop.customerId } });
+    if (!customer) throw new DeliveryWorkflowError(404, 'Customer not found.');
+
+    const submittedLines = new Map<string, any>();
+    for (const line of deliveredLines) {
+      const itemId = String(line?.id || line?.deliveryItemId || line?.productId || '');
+      if (!itemId || submittedLines.has(itemId)) {
+        throw new DeliveryWorkflowError(400, 'Each loaded product must be recorded exactly once.');
+      }
+      submittedLines.set(itemId, line);
+    }
+
+    const itemUpdates: { id: string; acceptedQty: number; boRefusedQty: number; intactReturnedQty: number; notes: string | null }[] = [];
+    const boDiscrepanciesToCreate: any[] = [];
+    const amountLines: { acceptedQty: number; boRefusedQty: number; unitPrice: number }[] = [];
+    let grossDeliveryAmount = 0;
+    let intactReturnDeductionAmount = 0;
+
+    for (const existingItem of stop.items) {
+      const line = submittedLines.get(existingItem.id) || submittedLines.get(existingItem.productId);
+      if (!line) throw new DeliveryWorkflowError(400, 'Each loaded product must be recorded exactly once.');
+
+      const quantities = {
+        acceptedQty: line.acceptedQty,
+        boRefusedQty: line.boRefusedQty ?? 0,
+      };
+      const quantityError = validateDeliveryQuantities(existingItem.productName, existingItem.loadedQty, quantities);
+      if (quantityError) throw new DeliveryWorkflowError(400, quantityError);
+
+      const acceptedQty = quantities.acceptedQty as number;
+      const boRefusedQty = Number(quantities.boRefusedQty ?? 0);
+      const intactReturnedQty = existingItem.loadedQty - acceptedQty;
+      const unitPrice = Number(existingItem.unitPrice);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+        throw new DeliveryWorkflowError(400, `The catalog price for ${existingItem.productName} is invalid.`);
+      }
+
+      itemUpdates.push({
+        id: existingItem.id,
+        acceptedQty,
+        boRefusedQty,
+        intactReturnedQty,
+        notes: typeof line.notes === 'string' ? line.notes.trim() || null : null,
       });
-      if (!stop) throw new DeliveryWorkflowError(404, 'Delivery stop not found.');
-      if (stop.deliveryRun.status !== 'In Transit') {
-        throw new DeliveryWorkflowError(409, 'Delivery results can only be recorded for a dispatched run.');
-      }
-      if (stop.status !== 'Pending' && stop.status !== 'In Progress') {
-        throw new DeliveryWorkflowError(409, `This stop has already been recorded as ${stop.status}.`);
-      }
-      if (stop.invoice) throw new DeliveryWorkflowError(409, 'This stop already has an invoice and cannot be recorded again.');
-      if (deliveredLines.length !== stop.items.length) {
-        throw new DeliveryWorkflowError(400, 'Enter delivery results for every loaded product.');
-      }
+      amountLines.push({ acceptedQty, boRefusedQty, unitPrice });
+      grossDeliveryAmount += existingItem.loadedQty * unitPrice;
+      intactReturnDeductionAmount += intactReturnedQty * unitPrice;
 
-      const customer = await tx.customer.findUnique({ where: { id: stop.customerId } });
-      if (!customer) throw new DeliveryWorkflowError(404, 'Customer not found.');
-
-      const submittedLines = new Map<string, any>();
-      for (const line of deliveredLines) {
-        const itemId = String(line?.id || line?.deliveryItemId || line?.productId || '');
-        if (!itemId || submittedLines.has(itemId)) {
-          throw new DeliveryWorkflowError(400, 'Each loaded product must be recorded exactly once.');
-        }
-        submittedLines.set(itemId, line);
-      }
-
-      const itemUpdates: { id: string; acceptedQty: number; boRefusedQty: number; intactReturnedQty: number; notes: string | null }[] = [];
-      const boDiscrepanciesToCreate: any[] = [];
-      const amountLines: { acceptedQty: number; boRefusedQty: number; unitPrice: number }[] = [];
-      let grossDeliveryAmount = 0;
-      let intactReturnDeductionAmount = 0;
-
-      for (const existingItem of stop.items) {
-        const line = submittedLines.get(existingItem.id) || submittedLines.get(existingItem.productId);
-        if (!line) throw new DeliveryWorkflowError(400, 'Each loaded product must be recorded exactly once.');
-
-        const quantities = {
-          acceptedQty: line.acceptedQty,
-          boRefusedQty: line.boRefusedQty ?? 0,
-        };
-        const quantityError = validateDeliveryQuantities(existingItem.productName, existingItem.loadedQty, quantities);
-        if (quantityError) throw new DeliveryWorkflowError(400, quantityError);
-
-        const acceptedQty = quantities.acceptedQty as number;
-        const boRefusedQty = Number(quantities.boRefusedQty ?? 0);
-        const intactReturnedQty = existingItem.loadedQty - acceptedQty;
-        const unitPrice = Number(existingItem.unitPrice);
-        if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-          throw new DeliveryWorkflowError(400, `The catalog price for ${existingItem.productName} is invalid.`);
-        }
-
-        itemUpdates.push({
-          id: existingItem.id,
-          acceptedQty,
-          boRefusedQty,
-          intactReturnedQty,
-          notes: typeof line.notes === 'string' ? line.notes.trim() || null : null,
-        });
-        amountLines.push({ acceptedQty, boRefusedQty, unitPrice });
-        grossDeliveryAmount += existingItem.loadedQty * unitPrice;
-        intactReturnDeductionAmount += intactReturnedQty * unitPrice;
-
-        if (directBoAmount === undefined && boRefusedQty > 0) {
-          const boCredit = Number((boRefusedQty * unitPrice).toFixed(2));
-          boDiscrepanciesToCreate.push({
-            id: `BO-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`,
-            customerId: customer.id,
-            deliveryRef: stop.deliveryRun.runNumber,
-            storeName: stop.storeName,
-            productId: existingItem.productId,
-            productName: existingItem.productName,
-            category: existingItem.category || 'Unspecified',
-            quantity: boRefusedQty,
-            unitPrice,
-            totalDeduction: boCredit,
-            reason: `BO/melted refused by ${stop.storeName} and brought back in van`,
-            reportedBy: stop.deliveryRun.collector || req.user?.name || 'Collector',
-            disposition: 'Refunded',
-            dispositionBy: 'SELECTA',
-            dispositionAt: new Date(),
-            notes: `BO damaged goods deduction of ₱${boCredit.toFixed(2)} was applied to the delivery bill for run ${stop.deliveryRun.runNumber}.`,
-          });
-        }
-      }
-
-      if (submittedLines.size !== stop.items.length) {
-        throw new DeliveryWorkflowError(400, 'A submitted product does not belong to this delivery stop.');
-      }
-
-      const totals = calculateDeliveryAmounts(
-        amountLines,
-        Number(customer.currentBalance) || 0,
-        resolvedMethod,
-        paid,
-        shortDeduction,
-        directBoAmount,
-      );
-
-      if (totals.boDeductionAmount > totals.productBillAmount) {
-        throw new DeliveryWorkflowError(400, 'The total BO amount cannot exceed the gross product bill.');
-      }
-      if (shortDeduction > Math.max(0, totals.productBillAmount - totals.boDeductionAmount)) {
-        throw new DeliveryWorkflowError(400, 'The short total cannot exceed the product bill after BO deductions.');
-      }
-      if (paid > totals.totalAmountDue) {
-        throw new DeliveryWorkflowError(400, 'Amount collected cannot exceed the delivery bill plus the previous balance.');
-      }
-      if (paid > 0 && reference) {
-        const duplicatePayment = await tx.paymentTransaction.findFirst({ where: { referenceNumber: reference } });
-        if (duplicatePayment) throw new DeliveryWorkflowError(409, `Payment reference "${reference}" was already recorded previously.`);
-      }
-
-      // If direct whole BO amount was entered, record discrepancy record
-      if (directBoAmount !== undefined && directBoAmount > 0) {
+      if (directBoAmount === undefined && boRefusedQty > 0) {
+        const boCredit = Number((boRefusedQty * unitPrice).toFixed(2));
         boDiscrepanciesToCreate.push({
           id: `BO-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`,
           customerId: customer.id,
           deliveryRef: stop.deliveryRun.runNumber,
           storeName: stop.storeName,
-          productId: stop.items[0]?.productId || 'BO-TOTAL',
-          productName: stop.items.length === 1 ? stop.items[0].productName : 'Bad Order (Total BO Returned)',
-          category: stop.items[0]?.category || 'General',
-          quantity: 1,
-          unitPrice: directBoAmount,
-          totalDeduction: directBoAmount,
-          reason: `Total BO deduction of ₱${directBoAmount.toFixed(2)} applied for ${stop.storeName} on run ${stop.deliveryRun.runNumber}`,
+          productId: existingItem.productId,
+          productName: existingItem.productName,
+          category: existingItem.category || 'Unspecified',
+          quantity: boRefusedQty,
+          unitPrice,
+          totalDeduction: boCredit,
+          reason: `BO/melted refused by ${stop.storeName} and brought back in van`,
           reportedBy: stop.deliveryRun.collector || req.user?.name || 'Collector',
           disposition: 'Refunded',
           dispositionBy: 'SELECTA',
           dispositionAt: new Date(),
-          notes: `Total BO amount of ₱${directBoAmount.toFixed(2)} deducted from bill for run ${stop.deliveryRun.runNumber}.`,
+          notes: `BO damaged goods deduction of ₱${boCredit.toFixed(2)} was applied to the delivery bill for run ${stop.deliveryRun.runNumber}.`,
         });
       }
+    }
 
-      for (const itemUpdate of itemUpdates) {
-        await tx.deliveryItem.update({
-          where: { id: itemUpdate.id },
-          data: {
-            acceptedQty: itemUpdate.acceptedQty,
-            missingQty: 0,
-            boRefusedQty: itemUpdate.boRefusedQty,
-            intactReturnedQty: itemUpdate.intactReturnedQty,
-            notes: itemUpdate.notes,
-          },
-        });
-      }
-      if (boDiscrepanciesToCreate.length) await tx.boDiscrepancy.createMany({ data: boDiscrepanciesToCreate });
+    if (submittedLines.size !== stop.items.length) {
+      throw new DeliveryWorkflowError(400, 'A submitted product does not belong to this delivery stop.');
+    }
 
-      const invoice = await tx.customerInvoice.create({
+    const totals = calculateDeliveryAmounts(
+      amountLines,
+      Number(customer.currentBalance) || 0,
+      resolvedMethod,
+      paid,
+      shortDeduction,
+      directBoAmount,
+    );
+
+    if (totals.boDeductionAmount > totals.productBillAmount) {
+      throw new DeliveryWorkflowError(400, 'The total BO amount cannot exceed the gross product bill.');
+    }
+    if (shortDeduction > Math.max(0, totals.productBillAmount - totals.boDeductionAmount)) {
+      throw new DeliveryWorkflowError(400, 'The short total cannot exceed the product bill after BO deductions.');
+    }
+    if (paid > totals.totalAmountDue) {
+      throw new DeliveryWorkflowError(400, 'Amount collected cannot exceed the delivery bill plus the previous balance.');
+    }
+    if (paid > 0 && reference) {
+      const duplicatePayment = await prisma.paymentTransaction.findFirst({ where: { referenceNumber: reference } });
+      if (duplicatePayment) throw new DeliveryWorkflowError(409, `Payment reference "${reference}" was already recorded previously.`);
+    }
+
+    // If direct whole BO amount was entered, record discrepancy record
+    if (directBoAmount !== undefined && directBoAmount > 0) {
+      boDiscrepanciesToCreate.push({
+        id: `BO-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`,
+        customerId: customer.id,
+        deliveryRef: stop.deliveryRun.runNumber,
+        storeName: stop.storeName,
+        productId: stop.items[0]?.productId || 'BO-TOTAL',
+        productName: stop.items.length === 1 ? stop.items[0].productName : 'Bad Order (Total BO Returned)',
+        category: stop.items[0]?.category || 'General',
+        quantity: 1,
+        unitPrice: directBoAmount,
+        totalDeduction: directBoAmount,
+        reason: `Total BO deduction of ₱${directBoAmount.toFixed(2)} applied for ${stop.storeName} on run ${stop.deliveryRun.runNumber}`,
+        reportedBy: stop.deliveryRun.collector || req.user?.name || 'Collector',
+        disposition: 'Refunded',
+        dispositionBy: 'SELECTA',
+        dispositionAt: new Date(),
+        notes: `Total BO amount of ₱${directBoAmount.toFixed(2)} deducted from bill for run ${stop.deliveryRun.runNumber}.`,
+      });
+    }
+
+    const otherPendingCount = await prisma.deliveryStop.count({
+      where: { deliveryRunId: stop.deliveryRunId, id: { not: stop.id }, status: { in: ['Pending', 'In Progress'] } },
+    });
+
+    const now = new Date();
+    // Batch transaction — compatible with both PgBouncer (port 6543) and direct connections (port 5432).
+    const writeBatch: any[] = itemUpdates.map((itemUpdate) =>
+      prisma.deliveryItem.update({
+        where: { id: itemUpdate.id },
+        data: {
+          acceptedQty: itemUpdate.acceptedQty,
+          missingQty: 0,
+          boRefusedQty: itemUpdate.boRefusedQty,
+          intactReturnedQty: itemUpdate.intactReturnedQty,
+          notes: itemUpdate.notes,
+        },
+      }),
+    );
+    if (boDiscrepanciesToCreate.length) {
+      writeBatch.push(prisma.boDiscrepancy.createMany({ data: boDiscrepanciesToCreate }));
+    }
+    const invoiceIndex = writeBatch.length;
+    writeBatch.push(
+      prisma.customerInvoice.create({
         data: {
           invoiceNumber: `OR-${stop.storeName.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'INV'}-${randomUUID().slice(0, 8).toUpperCase()}`,
           deliveryStopId: stop.id,
           customerId: stop.customerId,
           storeName: stop.storeName,
-          invoiceDate: new Date(),
+          invoiceDate: now,
           grossDeliveryAmount: Number(grossDeliveryAmount.toFixed(2)),
           billableProductAmount: totals.productBillAmount,
           boDeductionAmount: totals.boDeductionAmount,
@@ -596,49 +644,71 @@ router.post('/stops/:stopId/record', authenticateToken, async (req: Authenticate
           collectorName: stop.deliveryRun.collector,
           customerSignature: recipient,
           notes: typeof notes === 'string' ? notes.trim() || null : null,
+          ...(paid > 0
+            ? {
+                payments: {
+                  create: {
+                    customerId: stop.customerId,
+                    amount: paid,
+                    paymentMethod: resolvedMethod,
+                    referenceNumber: reference || null,
+                    bankName: bank || null,
+                    checkDate: resolvedMethod === 'Check' ? new Date(checkDateValue) : null,
+                    checkStatus: resolvedMethod === 'Check' ? 'Pending' : 'Cleared',
+                    collectedBy: stop.deliveryRun.collector || req.user?.name || 'Collector',
+                    notes: `Collected during delivery stop at ${stop.storeName}`,
+                  },
+                },
+              }
+            : {}),
         },
-      });
-
-      if (paid > 0) {
-        await tx.paymentTransaction.create({
-          data: {
-            invoiceId: invoice.id,
-            customerId: stop.customerId,
-            amount: paid,
-            paymentMethod: resolvedMethod,
-            referenceNumber: reference || null,
-            bankName: bank || null,
-            checkDate: resolvedMethod === 'Check' ? new Date(checkDateValue) : null,
-            checkStatus: resolvedMethod === 'Check' ? 'Pending' : 'Cleared',
-            collectedBy: stop.deliveryRun.collector || req.user?.name || 'Collector',
-            notes: `Collected during delivery stop at ${stop.storeName}`,
-          },
-        });
-      }
-
-      await tx.customer.update({
+        include: { payments: true },
+      }),
+    );
+    writeBatch.push(
+      prisma.customer.update({
         where: { id: stop.customerId },
         data: { currentBalance: totals.balanceRemaining },
-      });
-      const updatedStop = await tx.deliveryStop.update({
-        where: { id: stop.id },
+      }),
+    );
+    const stopUpdateIndex = writeBatch.length;
+    writeBatch.push(
+      prisma.deliveryStop.update({
+        where: { id: stop.id, status: stop.status },
         data: {
           status: 'Delivered',
           recipientName: recipient,
-          deliveredAt: new Date(),
+          deliveredAt: now,
           notes: typeof notes === 'string' ? notes.trim() || null : null,
         },
         include: { items: true, invoice: { include: { payments: true } } },
-      });
-      const remainingStops = await tx.deliveryStop.count({
-        where: { deliveryRunId: stop.deliveryRunId, status: { in: ['Pending', 'In Progress'] } },
-      });
-      if (remainingStops === 0) {
-        await tx.deliveryRun.update({ where: { id: stop.deliveryRunId }, data: { status: 'Delivered', completedAt: new Date() } });
-      }
+      }),
+    );
+    if (otherPendingCount === 0) {
+      writeBatch.push(
+        prisma.deliveryRun.update({
+          where: { id: stop.deliveryRunId },
+          data: { status: 'Delivered', completedAt: now },
+        }),
+      );
+    }
 
-      return { invoice, updatedStop, totals };
+    const batchResults = await prisma.$transaction(writeBatch);
+    const invoice = batchResults[invoiceIndex];
+    const updatedStop = batchResults[stopUpdateIndex];
+
+    // Safety check in case two stops on the same run finished concurrently.
+    const remainingAfter = await prisma.deliveryStop.count({
+      where: { deliveryRunId: stop.deliveryRunId, status: { in: ['Pending', 'In Progress'] } },
     });
+    if (remainingAfter === 0) {
+      await prisma.deliveryRun.updateMany({
+        where: { id: stop.deliveryRunId, status: 'In Transit' },
+        data: { status: 'Delivered', completedAt: now },
+      });
+    }
+
+    const result = { invoice, updatedStop, totals };
 
     await recordAudit('Deliver Stop', 'Delivery', req.user?.name || 'Collector', {
       stopId,
@@ -655,6 +725,8 @@ router.post('/stops/:stopId/record', authenticateToken, async (req: Authenticate
     });
   } catch (err: any) {
     if (err instanceof DeliveryWorkflowError) return res.status(err.statusCode).json({ error: err.message });
+    if (err?.code === 'P2025') return res.status(409).json({ error: 'This delivery stop has already been recorded or modified.' });
+    if (err?.code === 'P2002') return res.status(409).json({ error: 'This delivery stop already has an invoice or duplicate payment reference.' });
     console.error('Failed to record delivery and payment:', err);
     res.status(500).json({ error: err.message });
   }

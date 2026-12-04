@@ -847,6 +847,22 @@ function StockReceivingTab() {
 
 function RunBoxReceiptsModal({ run, onClose }: { run: DeliveryRun; onClose: () => void }) {
   const stops = run.stops || [];
+  const didAutoPrint = useRef(false);
+
+  useEffect(() => {
+    if (stops.length === 0 || didAutoPrint.current) return;
+    didAutoPrint.current = true;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [stops.length]);
 
   const renderStoreReceipt = (stop: DeliveryRun['stops'][number], index: number) => {
     const locationParts = [
@@ -866,7 +882,7 @@ function RunBoxReceiptsModal({ run, onClose }: { run: DeliveryRun; onClose: () =
     return (
       <div
         key={stop.id}
-        className={`border border-slate-300 rounded-xl p-5 bg-white text-slate-900 ${
+        className={`border border-slate-300 rounded-xl p-5 bg-white text-slate-900 break-inside-avoid ${
           index < stops.length - 1 ? 'print-page-break' : ''
         }`}
       >
