@@ -852,6 +852,7 @@ function PrepareLoadTab() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [dispatchingRunId, setDispatchingRunId] = useState<string | null>(null);
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
   const [area, setArea] = useState('Valencia');
   const [driver, setDriver] = useState('');
@@ -926,8 +927,11 @@ function PrepareLoadTab() {
     finally { setSubmitting(false); }
   };
   const handleDispatch = async (runId: string) => {
+    if (dispatchingRunId) return;
     if (!confirm('Dispatch this run? Stock will be reserved from inventory.')) return;
+    setDispatchingRunId(runId);
     try { await apiRequest(`/delivery/${runId}/dispatch`, { method: 'POST', body: JSON.stringify({}) }); showToast('Run dispatched.'); await loadData(); } catch (e: any) { showToast(e.message, 'error'); }
+    finally { setDispatchingRunId(null); }
   };
   const readyRuns = runs.filter(run => run.status === 'Draft' || run.status === 'Prepared');
 
@@ -984,11 +988,11 @@ function PrepareLoadTab() {
           </div>
           <button
             onClick={() => handleDispatch(run.id)}
-            disabled={blocked}
+            disabled={blocked || dispatchingRunId === run.id}
             title={blocked ? 'Receive missing stock before dispatching this run' : 'Dispatch this delivery run'}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition ${blocked ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition ${blocked || dispatchingRunId === run.id ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
           >
-            {blocked ? 'Waiting for Stock' : 'Dispatch'}
+            {blocked ? 'Waiting for Stock' : dispatchingRunId === run.id ? 'Dispatching…' : 'Dispatch'}
           </button>
         </div>
       );

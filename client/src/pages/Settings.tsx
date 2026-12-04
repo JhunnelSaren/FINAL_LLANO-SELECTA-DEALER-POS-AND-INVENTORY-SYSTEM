@@ -54,7 +54,7 @@ const defaultLoginPage: LoginPageConfig = {
   brandName: 'Llano Selecta',
   welcomeTitle: 'Welcome Back to Llano Selecta',
   welcomeSubtitle: 'Sign in to continue to your dealer dashboard',
-  logoUrl: '/llano-selecta-logo.png',
+  logoUrl: '',
   logoIcon: 'home',
   emailLabel: 'Username or Email',
   emailPlaceholder: 'Enter your username or email',
@@ -77,22 +77,28 @@ const defaultLoginPage: LoginPageConfig = {
   registerUrl: '#register',
   slides: [
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Cold Chain. Reliable Delivery.',
       description: 'Manage inventory, orders, routes, and freezer assets in one place.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Llano Selecta Dealer & Cold Chain',
       description: 'Reliable cold-chain ice cream distribution across Valencia, Cabanglasan, and San Fernando.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Flawless Real-Time Inventory & Freezers',
       description: 'Track stock, route deliveries, invoices, and freezer assets from one dashboard.',
     },
   ],
 };
+
+function resolveLoginAssetPreview(url?: string): string {
+  if (!url) return '';
+  if (url.startsWith('/') || /^https?:\/\//i.test(url) || url.startsWith('data:')) return url;
+  return `/uploads/${url}`;
+}
 
 export default function Settings() {
   const { user, isAdmin } = useAuth();
@@ -185,7 +191,16 @@ export default function Settings() {
   const loadLoginPage = useCallback(async () => {
     try {
       const data = await apiRequest<Partial<LoginPageConfig>>('/settings/login-page');
-      setLoginPage({ ...defaultLoginPage, ...data, slides: defaultLoginPage.slides.map((slide, index) => ({ ...slide, ...(data.slides?.[index] || {}) })) });
+      setLoginPage({
+        ...defaultLoginPage,
+        ...data,
+        logoUrl: data.logoUrl ?? '',
+        slides: defaultLoginPage.slides.map((slide, index) => ({
+          ...slide,
+          ...(data.slides?.[index] || {}),
+          imageUrl: data.slides?.[index]?.imageUrl ?? '',
+        })),
+      });
     } catch (err: any) {
       showToast(err.message || 'Could not load login page content', 'error');
     }
@@ -322,6 +337,26 @@ export default function Settings() {
       showToast(target === 'logo' ? 'Logo uploaded and published.' : 'Login photo replaced and published.', 'success');
     } catch (err: any) {
       showToast(err.message || 'Image upload failed', 'error');
+    } finally {
+      setUploadingLoginAsset(null);
+    }
+  };
+
+  const removeLoginAsset = async (target: 'logo' | number) => {
+    setUploadingLoginAsset(String(target));
+    try {
+      const updatedLoginPage = target === 'logo'
+        ? { ...loginPage, logoUrl: '' }
+        : { ...loginPage, slides: loginPage.slides.map((slide, index) => index === target ? { ...slide, imageUrl: '' } : slide) };
+      setLoginPage(updatedLoginPage);
+      const saved = await apiRequest<LoginPageConfig>('/settings/login-page', {
+        method: 'PUT',
+        body: JSON.stringify(updatedLoginPage),
+      });
+      setLoginPage(saved);
+      showToast(target === 'logo' ? 'Logo removed.' : 'Login photo removed.', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Could not remove image', 'error');
     } finally {
       setUploadingLoginAsset(null);
     }
@@ -691,7 +726,7 @@ export default function Settings() {
                 <div className="md:col-span-2 flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-slate-200 p-4 bg-slate-50/50">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-950 text-white shadow-md">
                     {loginPage.logoUrl ? (
-                      <img src={loginPage.logoUrl} alt="Logo preview" className="h-full w-full object-contain p-1" />
+                      <img src={resolveLoginAssetPreview(loginPage.logoUrl)} alt="Logo preview" className="h-full w-full object-contain p-1" />
                     ) : (
                       <span className="font-serif italic text-lg font-bold">
                         {loginPage.brandName.slice(0, 2).toUpperCase()}
@@ -704,7 +739,7 @@ export default function Settings() {
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm">
                         <Upload className="h-3.5 w-3.5" />
-                        {uploadingLoginAsset === 'logo' ? 'Uploading...' : 'Upload custom logo'}
+                        {uploadingLoginAsset === 'logo' ? 'Uploading...' : loginPage.logoUrl ? 'Replace logo' : 'Upload logo'}
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
@@ -720,10 +755,11 @@ export default function Settings() {
                       {loginPage.logoUrl && (
                         <button
                           type="button"
-                          onClick={() => setLoginPage((current) => ({ ...current, logoUrl: '' }))}
-                          className="text-xs font-medium text-rose-700 hover:underline"
+                          disabled={uploadingLoginAsset !== null}
+                          onClick={() => void removeLoginAsset('logo')}
+                          className="text-xs font-medium text-rose-700 hover:underline disabled:opacity-50"
                         >
-                          Remove custom logo
+                          Remove logo
                         </button>
                       )}
                     </div>
@@ -818,19 +854,22 @@ export default function Settings() {
 
                 {loginPage.slides.map((slide, index) => (
                   <div key={index} className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-4 rounded-xl border border-slate-200 p-4 bg-white shadow-sm">
-                    <div className="relative flex min-h-36 items-center justify-center overflow-hidden rounded-xl bg-slate-900 border border-slate-200">
+                    <div className="relative flex min-h-36 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-slate-900 border border-slate-200 pb-10">
                       {slide.imageUrl ? (
                         <img
-                          src={slide.imageUrl.startsWith('/') || slide.imageUrl.startsWith('http') ? slide.imageUrl : `/uploads/${slide.imageUrl}`}
+                          src={resolveLoginAssetPreview(slide.imageUrl)}
                           alt={`Slide ${index + 1} preview`}
                           className="absolute inset-0 h-full w-full object-cover"
                         />
                       ) : (
-                        <ImageIcon className="relative h-8 w-8 text-white/50" />
+                        <>
+                          <ImageIcon className="relative h-8 w-8 text-white/50" />
+                          <span className="relative text-[11px] text-white/60">No photo added</span>
+                        </>
                       )}
                       <label className="absolute bottom-2 left-2 right-2 inline-flex cursor-pointer items-center justify-center gap-1 rounded-md bg-white/95 px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow hover:bg-white transition">
                         <Upload className="h-3.5 w-3.5" />
-                        {uploadingLoginAsset === String(index) ? 'Uploading...' : slide.imageUrl ? 'Replace Photo' : 'Upload Photo'}
+                        {uploadingLoginAsset === String(index) ? 'Uploading...' : slide.imageUrl ? 'Replace Photo' : 'Add Photo'}
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
@@ -886,17 +925,11 @@ export default function Settings() {
                       {slide.imageUrl && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setLoginPage((current) => ({
-                              ...current,
-                              slides: current.slides.map((item, i) =>
-                                i === index ? { ...item, imageUrl: '' } : item
-                              ),
-                            }))
-                          }
-                          className="text-xs font-medium text-rose-700 hover:underline"
+                          disabled={uploadingLoginAsset !== null}
+                          onClick={() => void removeLoginAsset(index)}
+                          className="text-xs font-medium text-rose-700 hover:underline disabled:opacity-50"
                         >
-                          Reset photo to default
+                          Remove photo
                         </button>
                       )}
                     </div>

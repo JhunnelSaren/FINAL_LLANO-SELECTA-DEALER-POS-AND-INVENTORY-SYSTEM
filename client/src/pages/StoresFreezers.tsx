@@ -526,6 +526,7 @@ function FreezersTab() {
   const [freezers, setFreezers] = useState<Freezer[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [customerFilter, setCustomerFilter] = useState('');
   const [areaFilter, setAreaFilter] = useState('');
@@ -734,10 +735,26 @@ function FreezersTab() {
     );
   };
 
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredFreezers = normalizedSearch
+    ? freezers.filter(f =>
+        (f.serialNumber || '').toLowerCase().includes(normalizedSearch) ||
+        (f.barcode || '').toLowerCase().includes(normalizedSearch)
+      )
+    : freezers;
+
   return (
     <div>
       {/* Toolbar */}
       <div className="flex flex-wrap gap-3 mb-5">
+        <input
+          type="search"
+          aria-label="Search by freezer barcode or serial"
+          placeholder="Search by barcode or serial..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="flex-1 min-w-[200px] border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300"
+        />
         <select value={areaFilter} onChange={e => setAreaFilter(e.target.value)} className="border border-gray-200 rounded-lg px-3 py-2 text-sm"><option value="">All Areas</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
@@ -774,9 +791,9 @@ function FreezersTab() {
               </tr>
             </thead>
             <tbody>
-              {freezers.length === 0 ? (
+              {filteredFreezers.length === 0 ? (
                 <tr><td colSpan={10} className="text-center py-12 text-gray-400">No freezers found</td></tr>
-              ) : freezers.map(f => (
+              ) : filteredFreezers.map(f => (
                 <tr key={f.id} className="border-b border-gray-50 hover:bg-rose-50/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-gray-800 font-medium">{f.serialNumber}</td>
                   <td className="px-4 py-3 font-mono text-gray-600">{f.barcode}</td>

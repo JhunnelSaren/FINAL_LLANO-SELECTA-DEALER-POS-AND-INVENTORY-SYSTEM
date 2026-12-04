@@ -171,8 +171,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Respo
       });
     }
 
-    const run = await prisma.$transaction(async tx => {
-      const created = await tx.deliveryRun.create({
+    const [run] = await prisma.$transaction([
+      prisma.deliveryRun.create({
         data: {
           id: runId,
           runNumber,
@@ -190,10 +190,9 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Respo
           stops: { create: stopsData },
         },
         include: { stops: { include: { items: true } } },
-      });
-      await tx.booking.updateMany({ where: { id: { in: bookingIds }, status: 'Booked', area: deliveryArea }, data: { status: 'Prepared' } });
-      return created;
-    });
+      }),
+      prisma.booking.updateMany({ where: { id: { in: bookingIds }, status: 'Booked', area: deliveryArea }, data: { status: 'Prepared' } }),
+    ]);
 
     await recordAudit('Prepare Delivery Run', 'Prepare & Load', req.user?.name || 'Staff', {
       runNumber,
@@ -234,10 +233,22 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
       }
     }
 
-    // Check stock sufficiency
+    // Fetch all needed products outside the transaction so the write phase can
+    // use a batch $transaction([...]), which is compatible with both PgBouncer
+    // transaction pooling (port 6543) and direct connections (port 5432).
+    const productIds = Array.from(neededMap.keys());
+    const fetchedProducts = productIds.length
+      ? await prisma.product.findMany({ where: { id: { in: productIds } } })
+      : [];
+    const productMap = new Map(fetchedProducts.map((p: any) => [p.id, p]));
+
+    // Check stock sufficiency and prepare updates + ledger entries
     const shortages: { productId: string; productName: string; needed: number; available: number }[] = [];
+    const productUpdates: { id: string; neededQty: number }[] = [];
+    const ledgerEntries: any[] = [];
+
     for (const [prodId, neededQty] of neededMap.entries()) {
-      const product = await prisma.product.findUnique({ where: { id: prodId } });
+      const product = productMap.get(prodId);
       if (!product) {
         shortages.push({
           productId: prodId,
@@ -247,13 +258,29 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
         });
         continue;
       }
-      const available = Math.max(0, product.stock - product.reservedStock);
+      const available = Math.max(0, Number(product.stock) - Number(product.reservedStock));
       if (neededQty > available) {
         shortages.push({
           productId: prodId,
           productName: product.name,
           needed: neededQty,
           available,
+        });
+        continue;
+      }
+      if (neededQty > 0) {
+        productUpdates.push({ id: prodId, neededQty });
+        ledgerEntries.push({
+          productId: prodId,
+          productName: product.name,
+          category: product.category,
+          movementType: 'Delivery Reservation',
+          changeQty: -neededQty,
+          runningSaleable: Math.max(0, Number(product.stock) - (Number(product.reservedStock) + neededQty)),
+          runningQuarantine: Number(product.quarantineStock) || 0,
+          reference: run.runNumber,
+          staffName: req.user?.name || 'Staff',
+          notes: `Dispatched in delivery van (Trip: ${run.runNumber})`,
         });
       }
     }
@@ -268,36 +295,35 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
       });
     }
 
-    const bookingIds = run.stops.map((s) => s.bookingId);
-    const updatedRun = await prisma.$transaction(async tx => {
-      const ledgerEntries: any[] = [];
-      for (const [prodId, neededQty] of neededMap.entries()) {
-        const product = await tx.product.findUnique({ where: { id: prodId } });
-        if (!product) throw new Error(`Product ${prodId} was removed from the catalog.`);
-        const available = product.stock - product.reservedStock;
-        if (neededQty > available) throw new Error(`Insufficient stock for ${product.name}: ${available} available, ${neededQty} needed.`);
-        const updated = await tx.product.update({
-          where: { id: prodId },
-          data: { reservedStock: { increment: neededQty } },
-        });
-        ledgerEntries.push({
-          productId: prodId,
-          productName: product.name,
-          category: product.category,
-          movementType: 'Delivery Reservation',
-          changeQty: -neededQty,
-          runningSaleable: Math.max(0, updated.stock - updated.reservedStock),
-          runningQuarantine: updated.quarantineStock,
-          reference: run.runNumber,
-          staffName: req.user?.name || 'Staff',
-          notes: `Dispatched in delivery van (Trip: ${run.runNumber})`,
-        });
-      }
-      if (ledgerEntries.length) await tx.inventoryLedger.createMany({ data: ledgerEntries });
-      const dispatched = await tx.deliveryRun.update({ where: { id }, data: { status: 'In Transit', dispatchedAt: new Date() } });
-      await tx.booking.updateMany({ where: { id: { in: bookingIds } }, data: { status: 'In Transit' } });
-      return dispatched;
-    });
+    const bookingIds = [...new Set(run.stops.map((s) => s.bookingId).filter(Boolean))];
+    const dispatchedAt = new Date();
+    const writeBatch: any[] = productUpdates.map((u) =>
+      prisma.product.update({
+        where: { id: u.id },
+        data: { reservedStock: { increment: u.neededQty } },
+      }),
+    );
+    if (ledgerEntries.length) {
+      writeBatch.push(prisma.inventoryLedger.createMany({ data: ledgerEntries }));
+    }
+    const runUpdateIndex = writeBatch.length;
+    writeBatch.push(
+      prisma.deliveryRun.update({
+        where: { id, status: 'Prepared' },
+        data: { status: 'In Transit', dispatchedAt },
+      }),
+    );
+    if (bookingIds.length) {
+      writeBatch.push(
+        prisma.booking.updateMany({
+          where: { id: { in: bookingIds } },
+          data: { status: 'In Transit' },
+        }),
+      );
+    }
+
+    const batchResults = await prisma.$transaction(writeBatch);
+    const updatedRun = batchResults[runUpdateIndex];
 
     await recordAudit('Dispatch Delivery Run', 'Delivery', req.user?.name || 'Staff', {
       runNumber: run.runNumber,
@@ -306,6 +332,9 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
 
     res.json({ success: true, run: updatedRun });
   } catch (err: any) {
+    if (err?.code === 'P2025') {
+      return res.status(409).json({ error: 'Only a prepared run can be dispatched (it may have already been dispatched).' });
+    }
     res.status(500).json({ error: err.message });
   }
 });

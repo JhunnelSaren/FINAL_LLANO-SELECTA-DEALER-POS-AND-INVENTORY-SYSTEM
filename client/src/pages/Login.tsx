@@ -40,7 +40,7 @@ export const defaultLoginPage: LoginPageConfig = {
   brandName: 'Llano Selecta',
   welcomeTitle: 'Welcome Back to Llano Selecta',
   welcomeSubtitle: 'Sign in to continue to your dealer dashboard',
-  logoUrl: '/llano-selecta-logo.png',
+  logoUrl: '',
   logoIcon: 'home',
   emailLabel: 'Username or Email',
   emailPlaceholder: 'Enter your username or email',
@@ -63,17 +63,17 @@ export const defaultLoginPage: LoginPageConfig = {
   registerUrl: '#register',
   slides: [
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Cold Chain. Reliable Delivery.',
       description: 'Manage inventory, orders, routes, and freezer assets in one place.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Llano Selecta Dealer & Cold Chain',
       description: 'Reliable cold-chain ice cream distribution across Valencia, Cabanglasan, and San Fernando.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Flawless Real-Time Inventory & Freezers',
       description: 'Track stock, route deliveries, invoices, and freezer assets from one dashboard.',
     },
@@ -81,8 +81,8 @@ export const defaultLoginPage: LoginPageConfig = {
 };
 
 function imagePath(path: string) {
-  if (!path) return '/uploads/login-bg-modern.jpg';
-  if (path.startsWith('/') || /^https?:\/\//i.test(path)) return path;
+  if (!path) return '';
+  if (path.startsWith('/') || /^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
   return `/uploads/${path}`;
 }
 
@@ -238,10 +238,11 @@ export const Login: React.FC = () => {
         setLoginPage({
           ...defaultLoginPage,
           ...data,
-          logoUrl: data.logoUrl || defaultLoginPage.logoUrl,
+          logoUrl: data.logoUrl ?? '',
           slides: defaultLoginPage.slides.map((slide, index) => ({
             ...slide,
             ...(data.slides?.[index] || {}),
+            imageUrl: data.slides?.[index]?.imageUrl ?? '',
           })),
         });
       })
@@ -317,10 +318,11 @@ export const Login: React.FC = () => {
 
   return (
     <main className="relative isolate min-h-screen w-full overflow-hidden bg-slate-50 font-sans flex flex-col justify-between selection:bg-rose-600 selection:text-white">
-      {/* 1. Fullscreen Background Image with Smooth Crossfade */}
+      {/* 1. Fullscreen Background Image with Smooth Crossfade (only when custom photos are uploaded) */}
       {loginPage.slides.map((slide, index) => {
         const isSelected = index === activeSlide;
-        const bgUrl = slide.imageUrl ? imagePath(slide.imageUrl) : '/uploads/login-bg-modern.jpg';
+        const bgUrl = imagePath(slide.imageUrl);
+        if (!bgUrl) return null;
         return (
           <div
             key={index}
@@ -334,10 +336,7 @@ export const Login: React.FC = () => {
               alt="Login Background"
               className="h-full w-full object-cover object-center"
               onError={(e) => {
-                // Graceful fallback to client public image
-                if (e.currentTarget.src !== window.location.origin + '/login-bg-modern.jpg') {
-                  e.currentTarget.src = '/login-bg-modern.jpg';
-                }
+                e.currentTarget.style.display = 'none';
               }}
             />
           </div>

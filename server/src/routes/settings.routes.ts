@@ -40,11 +40,29 @@ export interface LoginPageConfig {
   slides: LoginSlide[];
 }
 
+const LEGACY_DEFAULT_LOGIN_ASSETS = new Set([
+  '/llano-selecta-logo.png',
+  'llano-selecta-logo.png',
+  '/uploads/login-bg-modern.jpg',
+  '/login-bg-modern.jpg',
+  'login-bg-modern.jpg',
+]);
+
+function cleanLoginAssetUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed || LEGACY_DEFAULT_LOGIN_ASSETS.has(trimmed)) return '';
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= 6_000_000 ? trimmed : '';
+  }
+  return trimmed.length <= 2000 ? trimmed : '';
+}
+
 const defaultLoginPage: LoginPageConfig = {
   brandName: 'Llano Selecta',
   welcomeTitle: 'Welcome Back to Llano Selecta',
   welcomeSubtitle: 'Sign in to continue to your dealer dashboard',
-  logoUrl: '/llano-selecta-logo.png',
+  logoUrl: '',
   logoIcon: 'home',
   emailLabel: 'Username or Email',
   emailPlaceholder: 'Enter your username or email',
@@ -67,17 +85,17 @@ const defaultLoginPage: LoginPageConfig = {
   registerUrl: '#register',
   slides: [
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Cold Chain. Reliable Delivery.',
       description: 'Manage inventory, orders, routes, and freezer assets in one place.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Llano Selecta Dealer & Cold Chain',
       description: 'Reliable cold-chain ice cream distribution across Valencia, Cabanglasan, and San Fernando.',
     },
     {
-      imageUrl: '/uploads/login-bg-modern.jpg',
+      imageUrl: '',
       headline: 'Flawless Real-Time Inventory & Freezers',
       description: 'Track stock, route deliveries, invoices, and freezer assets from one dashboard.',
     },
@@ -98,7 +116,7 @@ function readLoginPage(value?: string | null): LoginPageConfig {
       brandName: typeof parsed.brandName === 'string' && parsed.brandName.trim() ? parsed.brandName : defaultLoginPage.brandName,
       welcomeTitle: typeof parsed.welcomeTitle === 'string' && parsed.welcomeTitle.trim() ? parsed.welcomeTitle : defaultLoginPage.welcomeTitle,
       welcomeSubtitle: currentText(parsed.welcomeSubtitle, defaultLoginPage.welcomeSubtitle, 'Sign in your account'),
-      logoUrl: typeof parsed.logoUrl === 'string' ? parsed.logoUrl : defaultLoginPage.logoUrl,
+      logoUrl: cleanLoginAssetUrl(parsed.logoUrl),
       logoIcon: typeof parsed.logoIcon === 'string' ? parsed.logoIcon : defaultLoginPage.logoIcon,
       emailLabel: currentText(parsed.emailLabel, defaultLoginPage.emailLabel, 'Your Email'),
       emailPlaceholder: currentText(parsed.emailPlaceholder, defaultLoginPage.emailPlaceholder, 'Enter your email id here'),
@@ -120,7 +138,7 @@ function readLoginPage(value?: string | null): LoginPageConfig {
       registerText: typeof parsed.registerText === 'string' ? parsed.registerText : defaultLoginPage.registerText,
       registerUrl: typeof parsed.registerUrl === 'string' ? parsed.registerUrl : defaultLoginPage.registerUrl,
       slides: Array.from({ length: 3 }, (_, index) => ({
-        imageUrl: typeof slides[index]?.imageUrl === 'string' && slides[index].imageUrl.trim() ? slides[index].imageUrl : defaultLoginPage.slides[index].imageUrl,
+        imageUrl: cleanLoginAssetUrl(slides[index]?.imageUrl),
         headline: currentText(slides[index]?.headline, defaultLoginPage.slides[index].headline, index === 0 ? 'Because Stays Should Feel Like Destinations' : undefined),
         description: currentText(slides[index]?.description, defaultLoginPage.slides[index].description, index === 0
           ? 'Find a perfect stay for you much awaited vacation!'
@@ -166,7 +184,7 @@ router.put('/login-page', authenticateToken, requireRole('Admin'), async (req: A
       brandName: cleanText(input.brandName, defaultLoginPage.brandName, 80),
       welcomeTitle: cleanText(input.welcomeTitle, defaultLoginPage.welcomeTitle, 100),
       welcomeSubtitle: cleanText(input.welcomeSubtitle, defaultLoginPage.welcomeSubtitle, 180),
-      logoUrl: assetPath(input.logoUrl),
+      logoUrl: cleanLoginAssetUrl(input.logoUrl),
       logoIcon: cleanText(input.logoIcon, defaultLoginPage.logoIcon, 40),
       emailLabel: cleanText(input.emailLabel, defaultLoginPage.emailLabel, 80),
       emailPlaceholder: cleanText(input.emailPlaceholder, defaultLoginPage.emailPlaceholder, 100),
@@ -188,7 +206,7 @@ router.put('/login-page', authenticateToken, requireRole('Admin'), async (req: A
       registerText: cleanText(input.registerText, defaultLoginPage.registerText, 60),
       registerUrl: assetPath(input.registerUrl, defaultLoginPage.registerUrl),
       slides: Array.from({ length: 3 }, (_, index) => ({
-        imageUrl: assetPath(slidesInput[index]?.imageUrl, defaultLoginPage.slides[index].imageUrl),
+        imageUrl: cleanLoginAssetUrl(slidesInput[index]?.imageUrl),
         headline: cleanText(slidesInput[index]?.headline, defaultLoginPage.slides[index].headline, 120),
         description: cleanText(slidesInput[index]?.description, defaultLoginPage.slides[index].description, 200),
       })),
