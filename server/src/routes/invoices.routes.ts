@@ -1,11 +1,11 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireRole, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 
 const router = Router();
 
 // GET /api/invoices
-router.get('/', authenticateToken, async (req, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('sales-reports'), async (req, res: Response) => {
   const { paymentStatus, customerId, search, dateFrom, dateTo } = req.query;
   try {
     const where: any = {};
@@ -59,7 +59,7 @@ router.get('/', authenticateToken, async (req, res: Response) => {
 });
 
 // GET /api/invoices/:id
-router.get('/:id', authenticateToken, async (req, res: Response) => {
+router.get('/:id', authenticateToken, requireModuleAccess('sales-reports'), async (req, res: Response) => {
   const { id } = req.params;
   try {
     const invoice = await prisma.customerInvoice.findUnique({
@@ -91,7 +91,7 @@ router.get('/:id', authenticateToken, async (req, res: Response) => {
 });
 
 // POST /api/invoices/:id/payments
-router.post('/:id/payments', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/payments', authenticateToken, requireModuleAccess('sales-reports'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const { amount, paymentMethod, referenceNumber, bankName, checkDate, checkStatus, notes } = req.body;
   try {

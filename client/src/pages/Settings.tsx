@@ -18,6 +18,12 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/Toast';
 import { apiRequest } from '../utils/api';
 import { formatDateTime } from '../utils/formatters';
+import {
+  DEFAULT_STAFF_MODULES,
+  MODULE_DEFINITIONS,
+  type ModuleKey,
+  resolveUserModules,
+} from '../utils/permissions';
 
 type SettingsSection = 'profile' | 'login' | 'products' | 'staff' | 'audit';
 
@@ -166,7 +172,11 @@ export default function Settings() {
     role: 'Staff',
     password: '',
     status: 'Active',
+    permissions: [...DEFAULT_STAFF_MODULES] as ModuleKey[],
   });
+  const [permissionsModalUser, setPermissionsModalUser] = useState<any | null>(null);
+  const [permissionsDraft, setPermissionsDraft] = useState<ModuleKey[]>([]);
+  const [savingPermissions, setSavingPermissions] = useState(false);
   const [newPassword, setNewPassword] = useState('');
 
   // Audit Log State
@@ -443,15 +453,56 @@ export default function Settings() {
     try {
       await apiRequest(editingStaff ? `/users/${editingStaff.id}` : '/users', {
         method: editingStaff ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...staffForm, password: staffForm.password.trim() || undefined }),
+        body: JSON.stringify({
+          ...staffForm,
+          password: staffForm.password.trim() || undefined,
+          permissions: staffForm.role === 'Staff' ? staffForm.permissions : undefined,
+        }),
       });
       showToast(editingStaff ? 'User account updated' : 'User account added', 'success');
       setShowStaffModal(false);
       setEditingStaff(null);
-      setStaffForm({ username: '', name: '', email: '', role: 'Staff', password: '', status: 'Active' });
+      setStaffForm({
+        username: '',
+        name: '',
+        email: '',
+        role: 'Staff',
+        password: '',
+        status: 'Active',
+        permissions: [...DEFAULT_STAFF_MODULES],
+      });
       loadStaff();
     } catch (err: any) {
       showToast(err.message || 'Failed to add staff', 'error');
+    }
+  };
+
+  const openModuleAccessModal = (member: any) => {
+    setPermissionsModalUser(member);
+    setPermissionsDraft(resolveUserModules(member));
+  };
+
+  const toggleDraftModule = (key: ModuleKey) => {
+    setPermissionsDraft((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
+    );
+  };
+
+  const handleSaveModuleAccess = async () => {
+    if (!permissionsModalUser || !isAdmin) return;
+    setSavingPermissions(true);
+    try {
+      await apiRequest(`/users/${permissionsModalUser.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ permissions: permissionsDraft }),
+      });
+      showToast(`Module access updated for ${permissionsModalUser.name}`, 'success');
+      setPermissionsModalUser(null);
+      loadStaff();
+    } catch (err: any) {
+      showToast(err.message || 'Unable to update module access', 'error');
+    } finally {
+      setSavingPermissions(false);
     }
   };
 
@@ -1090,7 +1141,15 @@ export default function Settings() {
                   <button
                     onClick={() => {
                       setEditingStaff(null);
-                      setStaffForm({ username: '', name: '', email: '', role: 'Staff', password: '', status: 'Active' });
+                      setStaffForm({
+                        username: '',
+                        name: '',
+                        email: '',
+                        role: 'Staff',
+                        password: '',
+                        status: 'Active',
+                        permissions: [...DEFAULT_STAFF_MODULES],
+                      });
                       setShowStaffModal(true);
                     }}
                     className="flex items-center gap-2 px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700 transition"
@@ -1109,15 +1168,18 @@ export default function Settings() {
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">Username</th>
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">Role</th>
                       <th className="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                      <th className="text-left px-4 py-3 font-semibold text-slate-600">Module Access</th>
                       <th className="text-center px-4 py-3 font-semibold text-slate-600">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {loadingStaff ? (
                       <tr>
-                        <td colSpan={5} className="text-center py-8 text-slate-400">Loading staff...</td>
+                        <td colSpan={6} className="text-center py-8 text-slate-400">Loading staff...</td>
                       </tr>
-                    ) : staffList.map((member) => (
+                    ) : staffList.map((member) => {
+                      const memberModules = resolveUserModules(member);
+                      return (
                       <tr key={member.id} className="border-b hover:bg-slate-50">
                         <td className="px-4 py-3 font-medium text-slate-800">{member.name}</td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">{member.username}</td>
@@ -1131,12 +1193,52 @@ export default function Settings() {
                             <CheckCircle className="w-3 h-3" /> {member.status || 'Active'}
                           </span>
                         </td>
+                        <td className="px-4 py-3">
+                          {member.role === 'Admin' ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                              All Modules (Admin)
+                            </span>
+                          ) : memberModules.length === 0 ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                              All Modules Stopped
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1 max-w-xs">
+                              {MODULE_DEFINITIONS.filter((mod) => memberModules.includes(mod.key)).map((mod) => (
+                                <span
+                                  key={mod.key}
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                >
+                                  {mod.shortLabel}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-center">
                           {isAdmin && (
                             <div className="flex flex-wrap justify-center gap-1.5">
+                              {member.role !== 'Admin' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openModuleAccessModal(member)}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition"
+                                >
+                                  <Shield className="w-3 h-3" />
+                                  Modules
+                                </button>
+                              )}
                               <button onClick={() => {
                                 setEditingStaff(member);
-                                setStaffForm({ username: member.username || '', name: member.name || '', email: member.email || '', role: member.role || 'Staff', password: '', status: member.status || 'Active' });
+                                setStaffForm({
+                                  username: member.username || '',
+                                  name: member.name || '',
+                                  email: member.email || '',
+                                  role: member.role || 'Staff',
+                                  password: '',
+                                  status: member.status || 'Active',
+                                  permissions: resolveUserModules(member),
+                                });
                                 setShowStaffModal(true);
                               }} className="text-xs text-blue-700 border px-2 py-1 rounded-lg">Edit</button>
                               <button onClick={() => setStaffAccess(member)} className="text-xs text-slate-700 border px-2 py-1 rounded-lg">{member.status === 'Active' ? 'Stop access' : 'Allow access'}</button>
@@ -1152,7 +1254,8 @@ export default function Settings() {
                           )}
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1701,6 +1804,52 @@ export default function Settings() {
                   <option value="Active">Allowed</option><option value="Inactive">Stopped</option>
                 </select>
               </div>}
+              {staffForm.role === 'Staff' && (
+                <div className="border-t pt-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700">Granted Modules</label>
+                    <div className="flex gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setStaffForm({ ...staffForm, permissions: MODULE_DEFINITIONS.map((m) => m.key) })}
+                        className="text-emerald-700 font-semibold hover:underline"
+                      >
+                        Grant all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStaffForm({ ...staffForm, permissions: [] })}
+                        className="text-rose-700 font-semibold hover:underline"
+                      >
+                        Stop all
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 rounded-lg border border-slate-200 p-2 bg-slate-50">
+                    {MODULE_DEFINITIONS.map((mod) => {
+                      const checked = staffForm.permissions.includes(mod.key);
+                      return (
+                        <label key={mod.key} className="flex items-start gap-2 text-xs cursor-pointer rounded-md p-1.5 hover:bg-white">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setStaffForm((current) => ({
+                                ...current,
+                                permissions: checked
+                                  ? current.permissions.filter((item) => item !== mod.key)
+                                  : [...current.permissions, mod.key],
+                              }))
+                            }
+                            className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                          />
+                          <span className="font-medium text-slate-800">{mod.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="flex justify-end gap-3 pt-3">
                 <button
                   type="button"
@@ -1717,6 +1866,112 @@ export default function Settings() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Staff Module Access Modal */}
+      {permissionsModalUser && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setPermissionsModalUser(null)}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 border-b pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-emerald-600" />
+                  Module Access — {permissionsModalUser.name}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Grant or stop module access for <span className="font-mono">{permissionsModalUser.username}</span>. Changes apply immediately.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPermissionsModalUser(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPermissionsDraft(MODULE_DEFINITIONS.map((m) => m.key))}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
+              >
+                Grant All Modules
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermissionsDraft([...DEFAULT_STAFF_MODULES])}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
+              >
+                Standard Staff Access
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermissionsDraft([])}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition"
+              >
+                Stop All Modules
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+              {MODULE_DEFINITIONS.map((mod) => {
+                const granted = permissionsDraft.includes(mod.key);
+                return (
+                  <label
+                    key={mod.key}
+                    className={`flex items-start justify-between gap-3 rounded-xl border p-3 cursor-pointer transition ${
+                      granted
+                        ? 'border-emerald-300 bg-emerald-50/50'
+                        : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={granted}
+                        onChange={() => toggleDraftModule(mod.key)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">{mod.label}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{mod.description}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        granted
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {granted ? 'Granted' : 'Stopped'}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2 border-t">
+              <button
+                type="button"
+                onClick={() => setPermissionsModalUser(null)}
+                className="px-4 py-2 border rounded-xl text-sm text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingPermissions}
+                onClick={() => void handleSaveModuleAccess()}
+                className="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold hover:bg-rose-700 disabled:opacity-50"
+              >
+                {savingPermissions ? 'Saving...' : 'Save Module Access'}
+              </button>
+            </div>
           </div>
         </div>
       )}

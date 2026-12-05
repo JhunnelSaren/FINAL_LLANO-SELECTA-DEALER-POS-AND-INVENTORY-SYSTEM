@@ -1,12 +1,13 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { manilaMonthYear } from '../business-time.js';
 
 const router = Router();
+router.use(authenticateToken, requireModuleAccess('sales-quota'));
 
 // GET /api/quota (current month or query ?month=)
-router.get('/', authenticateToken, requireRole('Admin'), async (req, res: Response) => {
+router.get('/', async (req, res: Response) => {
   const currentMonth = manilaMonthYear();
   const monthYear = (req.query.month as string) || (req.query.monthYear as string) || currentMonth;
   try {
@@ -49,7 +50,7 @@ router.get('/', authenticateToken, requireRole('Admin'), async (req, res: Respon
 });
 
 // GET /api/quota/:monthYear
-router.get('/:monthYear', authenticateToken, requireRole('Admin'), async (req, res: Response) => {
+router.get('/:monthYear', async (req, res: Response) => {
   const { monthYear } = req.params;
   try {
     let quota = await prisma.selectaPosQuota.findUnique({
@@ -92,7 +93,7 @@ router.get('/:monthYear', authenticateToken, requireRole('Admin'), async (req, r
 });
 
 // POST /api/quota/target (Admin update monthly quota target)
-router.post('/target', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/target', async (req: AuthenticatedRequest, res: Response) => {
   const { monthYear, targetAmount, notes } = req.body;
   try {
     if (!monthYear || targetAmount === undefined) {
@@ -122,7 +123,7 @@ router.post('/target', authenticateToken, requireRole('Admin'), async (req: Auth
 });
 
 // POST /api/quota/entry (Record official Selecta POS sales figure)
-router.post('/entry', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/entry', async (req: AuthenticatedRequest, res: Response) => {
   const { monthYear, selectaPosRef, amount, entryDate, remarks } = req.body;
   try {
     if (!monthYear || !selectaPosRef || amount === undefined) {

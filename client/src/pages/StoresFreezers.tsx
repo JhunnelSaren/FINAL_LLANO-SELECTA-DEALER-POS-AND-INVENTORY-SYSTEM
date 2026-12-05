@@ -100,7 +100,8 @@ interface Freezer {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const AREAS = ['Valencia', 'Cabanglasan', 'San Fernando'];
-const FREEZER_STATUSES = ['Active', 'Under Maintenance', 'Returned', 'Unassigned', 'Damaged'];
+const FREEZER_STATUSES = ['Active', 'Dealer Personal Use', 'Under Maintenance', 'Returned', 'Unassigned', 'Damaged'];
+const BODEGA_STATUS_OPTIONS = ['Dealer Personal Use', 'Unassigned', 'Returned', 'Under Maintenance', 'Damaged'];
 const manilaToday = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
@@ -526,6 +527,7 @@ function FreezersTab() {
   const [freezers, setFreezers] = useState<Freezer[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
+  const [freezerPage, setFreezerPage] = useState<'store' | 'bodega'>('store');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [customerFilter, setCustomerFilter] = useState('');
@@ -605,7 +607,16 @@ function FreezersTab() {
 
   const openAdd = () => {
     setEditingFreezer(null);
-    setForm({ serialNumber: '', barcode: '', model: '', capacity: '', installDate: '', customerId: '', area: AREAS[0], status: FREEZER_STATUSES[0] });
+    setForm({
+      serialNumber: '',
+      barcode: '',
+      model: '',
+      capacity: '',
+      installDate: '',
+      customerId: '',
+      area: AREAS[0],
+      status: freezerPage === 'bodega' ? 'Unassigned' : FREEZER_STATUSES[0],
+    });
     setShowForm(true);
   };
 
@@ -650,7 +661,11 @@ function FreezersTab() {
       if (lifecycleAction === 'transfer') body.customerId = destinationCustomerId;
       const res = await fetch(`/api/freezers/${lifecycleFreezer.id}/${lifecycleAction}`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'Freezer update failed'); }
-      const titles = { transfer: 'Freezer transferred', 'pull-out': 'Freezer pulled out', damaged: 'Freezer marked damaged' };
+      const titles = {
+        transfer: lifecycleFreezer.currentCustomer ? 'Freezer transferred' : 'Freezer deployed to store',
+        'pull-out': 'Freezer pulled out and moved to Dealer Bodega Freezers',
+        damaged: 'Freezer marked damaged',
+      };
       showToast(titles[lifecycleAction], 'success');
       setLifecycleFreezer(null);
       await fetchFreezers();
@@ -673,9 +688,18 @@ function FreezersTab() {
         area: form.area,
       };
       if (form.installDate) body.custodyDate = form.installDate;
-      if (form.customerId) body.assignedStoreId = form.customerId;
+      if (form.status === 'Dealer Personal Use') {
+        body.assignedStoreId = '';
+      } else if (form.customerId) {
+        body.assignedStoreId = form.customerId;
+      } else if (editingFreezer) {
+        body.assignedStoreId = '';
+      }
       const res = await fetch(url, { method, headers: jsonHeaders(), body: JSON.stringify(body) });
-      if (!res.ok) throw new Error('Save failed');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Save failed');
+      }
       showToast(editingFreezer ? 'Freezer updated' : 'Freezer added', 'success');
       setShowForm(false);
       fetchFreezers();
@@ -723,6 +747,7 @@ function FreezersTab() {
   const statusBadge = (status: string) => {
     const map: Record<string, string> = {
       Active: 'bg-green-100 text-green-700',
+      'Dealer Personal Use': 'bg-purple-100 text-purple-700',
       'Under Maintenance': 'bg-yellow-100 text-yellow-700',
       Unassigned: 'bg-gray-100 text-gray-600',
       Returned: 'bg-blue-100 text-blue-700',
@@ -735,16 +760,67 @@ function FreezersTab() {
     );
   };
 
+  const isDealerBodegaFreezer = (f: Freezer) => !f.currentCustomer || f.status === 'Dealer Personal Use';
+  const getLastDeploymentLabel = (f: Freezer): string | null => {
+    const tx = (f.transactions || []).find(
+      (t) =>
+        (t.fromStoreName && !t.fromStoreName.startsWith('Dealer Bodega')) ||
+        (t.toStoreName && !t.toStoreName.startsWith('Dealer Bodega')),
+    );
+    if (!tx) return null;
+    const store = tx.fromStoreName && !tx.fromStoreName.startsWith('Dealer Bodega')
+      ? tx.fromStoreName
+      : tx.toStoreName;
+    return store ? `${store} (${formatDate(tx.createdAt)})` : null;
+  };
+
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredFreezers = normalizedSearch
+  const searchedFreezers = normalizedSearch
     ? freezers.filter(f =>
         (f.serialNumber || '').toLowerCase().includes(normalizedSearch) ||
         (f.barcode || '').toLowerCase().includes(normalizedSearch)
       )
     : freezers;
 
+  const storeFreezers = searchedFreezers.filter(f => !isDealerBodegaFreezer(f));
+  const bodegaFreezers = searchedFreezers.filter(isDealerBodegaFreezer);
+  const filteredFreezers = freezerPage === 'bodega' ? bodegaFreezers : storeFreezers;
+
   return (
     <div>
+      {/* Sub-pages inside Freezers & Verification */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="inline-flex flex-wrap gap-1 bg-white border border-gray-200 rounded-xl p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => { setFreezerPage('store'); setStatusFilter(''); }}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+              freezerPage === 'store'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            Store Freezers &amp; Verification ({storeFreezers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => { setFreezerPage('bodega'); setCustomerFilter(''); setStatusFilter(''); }}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+              freezerPage === 'bodega'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            Dealer Bodega Freezers ({bodegaFreezers.length})
+          </button>
+        </div>
+        {freezerPage === 'bodega' && (
+          <p className="text-xs text-slate-500">
+            Freezers used personally by the dealer, unassigned freezers not yet deployed, and pulled-out store freezers with deployment history.
+          </p>
+        )}
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-wrap gap-3 mb-5">
         <input
@@ -759,13 +835,15 @@ function FreezersTab() {
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
           className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
           <option value="">All Statuses</option>
-          {FREEZER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          {(freezerPage === 'bodega' ? BODEGA_STATUS_OPTIONS : FREEZER_STATUSES).map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={customerFilter} onChange={e => setCustomerFilter(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
-          <option value="">All Customers</option>
-          {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        {freezerPage === 'store' && (
+          <select value={customerFilter} onChange={e => setCustomerFilter(e.target.value)}
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
+            <option value="">All Customers</option>
+            {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
         <button onClick={openAdd}
           className="ml-auto bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
           + Add Freezer
@@ -782,7 +860,9 @@ function FreezersTab() {
                 <th className="px-4 py-3 font-semibold text-gray-600">Barcode #</th>
                 <th className="px-4 py-3 font-semibold text-gray-600">Model</th>
                 <th className="px-4 py-3 font-semibold text-gray-600">Capacity</th>
-                <th className="px-4 py-3 font-semibold text-gray-600">Assigned To</th>
+                <th className="px-4 py-3 font-semibold text-gray-600">
+                  {freezerPage === 'bodega' ? 'Bodega Usage / Last Store' : 'Assigned To'}
+                </th>
                 <th className="px-4 py-3 font-semibold text-gray-600">Install Date</th>
                 <th className="px-4 py-3 font-semibold text-gray-600">Status</th>
                 <th className="px-4 py-3 font-semibold text-gray-600">Last Verified</th>
@@ -792,14 +872,51 @@ function FreezersTab() {
             </thead>
             <tbody>
               {filteredFreezers.length === 0 ? (
-                <tr><td colSpan={10} className="text-center py-12 text-gray-400">No freezers found</td></tr>
-              ) : filteredFreezers.map(f => (
+                <tr>
+                  <td colSpan={10} className="text-center py-12 text-gray-400">
+                    {freezerPage === 'bodega'
+                      ? 'No freezers in Dealer Bodega Freezers'
+                      : 'No assigned store freezers found'}
+                  </td>
+                </tr>
+              ) : filteredFreezers.map(f => {
+                const lastDeployment = freezerPage === 'bodega' ? getLastDeploymentLabel(f) : null;
+                return (
                 <tr key={f.id} className="border-b border-gray-50 hover:bg-rose-50/30 transition-colors">
                   <td className="px-4 py-3 font-mono text-gray-800 font-medium">{f.serialNumber}</td>
                   <td className="px-4 py-3 font-mono text-gray-600">{f.barcode}</td>
                   <td className="px-4 py-3 text-gray-600">{f.model || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{f.capacity || '—'}</td>
-                  <td className="px-4 py-3 text-gray-600">{f.currentCustomer?.name || <span className="text-gray-400 italic">Unassigned</span>}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {f.currentCustomer?.name ? (
+                      f.currentCustomer.name
+                    ) : (
+                      <div>
+                        <span className={`inline-block text-xs font-semibold ${
+                          f.status === 'Dealer Personal Use'
+                            ? 'text-purple-700'
+                            : f.status === 'Returned'
+                              ? 'text-blue-700'
+                              : 'text-gray-500 italic'
+                        }`}>
+                          {f.status === 'Dealer Personal Use'
+                            ? 'Dealer Personal Use'
+                            : f.status === 'Returned'
+                              ? 'Pulled Out (In Bodega)'
+                              : 'Not Yet Deployed'}
+                        </span>
+                        {lastDeployment && (
+                          <button
+                            type="button"
+                            onClick={() => openHistory(f)}
+                            className="block text-[11px] text-slate-500 hover:text-rose-600 hover:underline mt-0.5 text-left"
+                          >
+                            Last Store: {lastDeployment}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{f.installDate ? formatDate(f.installDate) : '—'}</td>
                   <td className="px-4 py-3">{statusBadge(f.status)}</td>
                   <td className="px-4 py-3 text-gray-600">{f.lastVerifiedAt ? formatDate(f.lastVerifiedAt) : <span className="text-gray-400">Never</span>}</td>
@@ -819,11 +936,11 @@ function FreezersTab() {
                         Edit
                       </button>
                       <button onClick={() => openLifecycle(f, 'transfer')} disabled={f.status === 'Damaged'}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 font-medium transition-colors disabled:opacity-40">
-                        Transfer
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 font-medium transition-colors disabled:opacity-40 whitespace-nowrap">
+                        {f.currentCustomer ? 'Transfer' : 'Deploy to Store'}
                       </button>
                       {f.currentCustomer && <button onClick={() => openLifecycle(f, 'pull-out')}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 font-medium transition-colors">
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 font-medium transition-colors whitespace-nowrap">
                         Pull Out
                       </button>}
                       {f.status !== 'Damaged' && <button onClick={() => openLifecycle(f, 'damaged')}
@@ -833,7 +950,8 @@ function FreezersTab() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         )}
@@ -869,15 +987,24 @@ function FreezersTab() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Assign to Customer</label>
-              <select value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
-                <option value="">— Unassigned —</option>
+              <select
+                value={form.status === 'Dealer Personal Use' ? '' : form.customerId}
+                disabled={form.status === 'Dealer Personal Use'}
+                onChange={e => setForm({ ...form, customerId: e.target.value, status: e.target.value ? 'Active' : form.status })}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="">— Unassigned / Dealer Bodega —</option>
                 {customers.filter(c => c.area === form.area && (c.isActive || c.id === form.customerId)).map(c => <option key={c.id} value={c.id}>{c.name} ({c.area} · {c.subArea || 'No lugar'})</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
+              <select
+                value={form.status}
+                onChange={e => setForm({
+                  ...form,
+                  status: e.target.value,
+                  customerId: e.target.value === 'Dealer Personal Use' || e.target.value === 'Unassigned' || e.target.value === 'Returned' ? '' : form.customerId,
+                })}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300">
                 {FREEZER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
@@ -895,15 +1022,20 @@ function FreezersTab() {
       )}
 
       {lifecycleFreezer && (
-        <Modal title={`${lifecycleAction === 'transfer' ? 'Transfer' : lifecycleAction === 'pull-out' ? 'Pull Out' : 'Report Damage'} — ${lifecycleFreezer.serialNumber}`} onClose={() => setLifecycleFreezer(null)}>
+        <Modal
+          title={`${lifecycleAction === 'transfer' ? (lifecycleFreezer.currentCustomer ? 'Transfer' : 'Deploy to Store') : lifecycleAction === 'pull-out' ? 'Pull Out to Dealer Bodega' : 'Report Damage'} — ${lifecycleFreezer.serialNumber}`}
+          onClose={() => setLifecycleFreezer(null)}
+        >
           <div className="space-y-4">
             <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-              <p>Current store: <strong>{lifecycleFreezer.currentCustomer?.name ?? 'Unassigned'}</strong></p>
+              <p>Current location: <strong>{lifecycleFreezer.currentCustomer?.name ?? (lifecycleFreezer.status === 'Dealer Personal Use' ? 'Dealer Bodega (Personal Use)' : 'Dealer Bodega Freezers')}</strong></p>
               <p>Area: <strong>{lifecycleFreezer.area}</strong></p>
             </div>
             {lifecycleAction === 'transfer' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Transfer to store / customer *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {lifecycleFreezer.currentCustomer ? 'Transfer to store / customer *' : 'Deploy to store / customer *'}
+                </label>
                 <select value={destinationCustomerId} onChange={e => setDestinationCustomerId(e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
                   <option value="">Select destination</option>
                   {customers.filter(c => c.isActive).map(c => <option key={c.id} value={c.id}>{c.name} · {c.area} · {c.subArea || c.purok || 'No purok/lugar'}</option>)}
@@ -912,12 +1044,12 @@ function FreezersTab() {
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Reason *</label>
-              <textarea value={lifecycleReason} onChange={e => setLifecycleReason(e.target.value)} rows={3} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" placeholder={lifecycleAction === 'transfer' ? 'Why is this freezer being transferred?' : lifecycleAction === 'pull-out' ? 'Store closed, customer stopped ordering, or replacement…' : 'Describe the freezer damage…'} />
+              <textarea value={lifecycleReason} onChange={e => setLifecycleReason(e.target.value)} rows={3} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" placeholder={lifecycleAction === 'transfer' ? (lifecycleFreezer.currentCustomer ? 'Why is this freezer being transferred?' : 'New store deployment details…') : lifecycleAction === 'pull-out' ? 'Store closed, customer stopped ordering, or replacement…' : 'Describe the freezer damage…'} />
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => setLifecycleFreezer(null)} className="px-4 py-2 text-sm rounded-lg border border-gray-200 text-gray-600">Cancel</button>
               <button onClick={submitLifecycleAction} disabled={lifecycleSaving} className="px-5 py-2 text-sm rounded-lg bg-rose-600 text-white font-semibold disabled:opacity-60">
-                {lifecycleSaving ? 'Saving…' : lifecycleAction === 'transfer' ? 'Confirm Transfer' : lifecycleAction === 'pull-out' ? 'Confirm Pull Out' : 'Save Damage Report'}
+                {lifecycleSaving ? 'Saving…' : lifecycleAction === 'transfer' ? (lifecycleFreezer.currentCustomer ? 'Confirm Transfer' : 'Confirm Deployment') : lifecycleAction === 'pull-out' ? 'Confirm Pull Out' : 'Save Damage Report'}
               </button>
             </div>
           </div>
@@ -1024,8 +1156,8 @@ function FreezersTab() {
                     <tr key={transaction.id} className="border-t border-gray-50">
                       <td className="px-3 py-2 whitespace-nowrap text-gray-600">{formatDate(transaction.createdAt)}</td>
                       <td className="px-3 py-2 font-medium">{transaction.action}</td>
-                      <td className="px-3 py-2">{transaction.fromStoreName ? `${transaction.fromStoreName} · ${transaction.fromArea || ''}` : '—'}</td>
-                      <td className="px-3 py-2">{transaction.toStoreName ? `${transaction.toStoreName} · ${transaction.toArea || ''}` : '—'}</td>
+                      <td className="px-3 py-2">{[transaction.fromStoreName, transaction.fromArea].filter(Boolean).join(' · ') || '—'}</td>
+                      <td className="px-3 py-2">{[transaction.toStoreName, transaction.toArea].filter(Boolean).join(' · ') || '—'}</td>
                       <td className="px-3 py-2 text-gray-500">{transaction.reason}</td>
                       <td className="px-3 py-2 text-gray-600">{transaction.performedBy}</td>
                     </tr>

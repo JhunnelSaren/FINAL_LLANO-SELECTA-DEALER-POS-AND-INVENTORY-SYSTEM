@@ -1,12 +1,13 @@
 ﻿import { Router, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import prisma, { databaseProvider } from '../db.js';
-import { authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { upload } from '../upload.js';
 import * as xlsx from 'xlsx';
 import { nextBookingNumber } from '../booking-number.js';
 
 const router = Router();
+router.use(authenticateToken, requireModuleAccess('orders-delivery'));
 
 // GET /api/bookings
 router.get('/', authenticateToken, async (req, res: Response) => {

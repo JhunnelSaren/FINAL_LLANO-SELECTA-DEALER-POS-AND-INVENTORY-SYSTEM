@@ -257,4 +257,129 @@ describe('SQLite & System Endpoints Verification', () => {
       }
     }
   }, 20000);
+
+  it('allows Admin to grant or stop Staff module access dynamically', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ usernameOrEmail: 'admin', password: 'admin123' });
+    const adminToken = adminLogin.body.token;
+
+    const staffLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ usernameOrEmail: 'staff', password: 'staff123' });
+    const staffToken = staffLogin.body.token;
+    const staffId = staffLogin.body.user.id;
+    const originalUser = await db.user.findUnique({ where: { id: staffId }, select: { permissions: true } });
+
+    try {
+      // Grant stores-freezers and stop orders-delivery for staff
+      const grantRes = await request(app)
+        .put(`/api/users/${staffId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ permissions: ['dashboard', 'stores-freezers'] });
+      expect(grantRes.status).toBe(200);
+      expect(grantRes.body.permissions).toEqual(['dashboard', 'stores-freezers']);
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${staffToken}`);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.permissions).toEqual(['dashboard', 'stores-freezers']);
+
+      // Stopped module returns 403
+      const blockedBookings = await request(app)
+        .get('/api/bookings')
+        .set('Authorization', `Bearer ${staffToken}`);
+      expect(blockedBookings.status).toBe(403);
+
+      // Granted module returns 200
+      const allowedFreezers = await request(app)
+        .get('/api/freezers')
+        .set('Authorization', `Bearer ${staffToken}`);
+      expect(allowedFreezers.status).toBe(200);
+      expect(Array.isArray(allowedFreezers.body)).toBe(true);
+    } finally {
+      await db.user.update({
+        where: { id: staffId },
+        data: { permissions: originalUser?.permissions ?? null },
+      }).catch(() => {});
+    }
+  }, 15000);
+
+  it('supports Dealer Bodega Freezers and returns pulled-out freezers with deployment history', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ usernameOrEmail: 'admin', password: 'admin123' });
+    const adminToken = adminLogin.body.token;
+
+    const customer = await db.customer.findFirst({ where: { status: 'Active' } });
+    expect(customer).toBeTruthy();
+    const origSerial = customer!.freezerSerial;
+    const stamp = Date.now();
+    let personalFreezerId: string | null = null;
+    let storeFreezerId: string | null = null;
+
+    try {
+      // 1. Register a freezer for Dealer Personal Use (goes to Dealer Bodega Freezers)
+      const personalRes = await request(app)
+        .post('/api/freezers')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          serialNumber: `PERS-${stamp}`,
+          barcode: `BC-PERS-${stamp}`,
+          model: 'Selecta Bodega 300L',
+          area: 'Valencia',
+          status: 'Dealer Personal Use',
+        });
+      expect(personalRes.status).toBe(201);
+      personalFreezerId = personalRes.body.id;
+      expect(personalRes.body.assignedStoreId).toBeNull();
+      expect(personalRes.body.status).toBe('Dealer Personal Use');
+
+      // 2. Register a store-assigned freezer, then Pull Out back to Dealer Bodega Freezers
+      const assignedRes = await request(app)
+        .post('/api/freezers')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          serialNumber: `STR-${stamp}`,
+          barcode: `BC-STR-${stamp}`,
+          model: 'Selecta Store 200L',
+          area: customer!.area,
+          assignedStoreId: customer!.id,
+        });
+      expect(assignedRes.status).toBe(201);
+      storeFreezerId = assignedRes.body.id;
+      expect(assignedRes.body.assignedStoreId).toBe(customer!.id);
+      expect(assignedRes.body.status).toBe('Active');
+
+      const pullOutRes = await request(app)
+        .post(`/api/freezers/${storeFreezerId}/pull-out`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ reason: 'Store relocated; returned to Dealer Bodega' });
+      expect(pullOutRes.status).toBe(200);
+      expect(pullOutRes.body.assignedStoreId).toBeNull();
+      expect(pullOutRes.body.status).toBe('Returned');
+
+      // 3. Verify GET /api/freezers returns deployment + pull-out history intact
+      const listRes = await request(app)
+        .get('/api/freezers')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(listRes.status).toBe(200);
+      const pulledFreezer = listRes.body.find((f: any) => f.id === storeFreezerId);
+      expect(pulledFreezer).toBeTruthy();
+      expect(pulledFreezer.assignedStoreId).toBeNull();
+      expect(pulledFreezer.transactions.some((t: any) => t.action === 'Assigned')).toBe(true);
+      expect(pulledFreezer.transactions.some((t: any) => t.action === 'Pull Out' && t.fromStoreName === customer!.storeName && t.toStoreName === 'Dealer Bodega Freezers')).toBe(true);
+    } finally {
+      if (personalFreezerId) {
+        await db.freezerTransaction.deleteMany({ where: { freezerId: personalFreezerId } }).catch(() => {});
+        await db.freezer.deleteMany({ where: { id: personalFreezerId } }).catch(() => {});
+      }
+      if (storeFreezerId) {
+        await db.freezerTransaction.deleteMany({ where: { freezerId: storeFreezerId } }).catch(() => {});
+        await db.freezer.deleteMany({ where: { id: storeFreezerId } }).catch(() => {});
+      }
+      await db.customer.update({ where: { id: customer!.id }, data: { freezerSerial: origSerial } }).catch(() => {});
+    }
+  }, 15000);
 });

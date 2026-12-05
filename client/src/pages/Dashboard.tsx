@@ -32,7 +32,11 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSubTab, setSalesReportsSubTab }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, hasModuleAccess } = useAuth();
+  const canOrders = isAdmin || hasModuleAccess('orders-delivery');
+  const canInventory = isAdmin || hasModuleAccess('inventory');
+  const canStoresFreezers = isAdmin || hasModuleAccess('stores-freezers');
+  const canQuota = isAdmin || hasModuleAccess('sales-quota');
   const [data, setData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -175,10 +179,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSub
       alert: false,
     },
   ];
-  const visibleMetricCards = isAdmin ? metricCards : metricCards.filter(card =>
-    !['Outstanding Customer Balances', 'Cash Discrepancies', 'Freezers Due for Verification'].includes(card.label) &&
-    !card.label.startsWith('Selecta POS Quota')
-  );
+  const visibleMetricCards = metricCards.filter((card) => {
+    if (isAdmin) return true;
+    if (["Today's Bookings & Deliveries", 'Bookings to Prepare', 'Freezer Van Receipts Today', 'Deliveries In Progress'].includes(card.label)) {
+      return canOrders;
+    }
+    if (card.label === 'Products in Stock') return canInventory;
+    if (card.label === 'Freezers Due for Verification') return canStoresFreezers;
+    if (card.label.startsWith('Selecta POS Quota')) return canQuota;
+    return false;
+  });
 
   const colorMap: Record<string, string> = {
     blue: 'bg-blue-50 border-blue-200 text-blue-600',
@@ -234,7 +244,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSub
       </div>
 
       {/* Quota Progress Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+      {canQuota && <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Target className="w-5 h-5 text-rose-600" />
@@ -268,7 +278,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSub
             {m.quota.percentage}%
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Two Compact Operational Tables */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -279,12 +289,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSub
               <ClipboardList className="w-4 h-4 text-rose-600" />
               <h3 className="font-bold text-slate-700 text-sm">Recent Bookings</h3>
             </div>
-            <button
+            {canOrders && <button
               onClick={() => openOrders('bookings')}
               className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-0.5"
             >
               View All <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+            </button>}
           </div>
           <div className="divide-y divide-slate-50">
             {(data?.recentBookings || []).length === 0 ? (
@@ -313,12 +323,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ setActiveTab, setOrdersSub
               <Truck className="w-4 h-4 text-rose-600" />
               <h3 className="font-bold text-slate-700 text-sm">Recent Delivery Runs</h3>
             </div>
-            <button
+            {canOrders && <button
               onClick={() => openOrders('delivery')}
               className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-0.5"
             >
               View All <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+            </button>}
           </div>
           <div className="divide-y divide-slate-50">
             {(data?.recentRuns || []).length === 0 ? (

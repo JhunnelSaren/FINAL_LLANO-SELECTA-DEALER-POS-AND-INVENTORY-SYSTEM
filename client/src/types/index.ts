@@ -6,7 +6,7 @@ export interface User {
   role: 'Admin' | 'Staff';
   phone?: string | null;
   status: string;
-  permissions?: string | null;
+  permissions?: string[] | null;
   lastLogin?: string | null;
 }
 

@@ -1,12 +1,12 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, AuthenticatedRequest } from '../auth.js';
 import { manilaDayRange, manilaMonthYear } from '../business-time.js';
 
 const router = Router();
 
 // GET /api/dashboard
-router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('dashboard'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const today = new Date();
     const { start: startOfToday, end: endOfToday } = manilaDayRange(today);

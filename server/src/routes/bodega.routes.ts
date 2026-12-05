@@ -1,8 +1,9 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 
 const router = Router();
+router.use(authenticateToken, requireModuleAccess('orders-delivery'));
 
 // GET /api/bodega-orders
 router.get('/', authenticateToken, async (req, res: Response) => {

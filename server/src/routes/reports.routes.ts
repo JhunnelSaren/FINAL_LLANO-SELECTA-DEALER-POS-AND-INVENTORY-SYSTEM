@@ -1,9 +1,10 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken } from '../auth.js';
+import { authenticateToken, requireModuleAccess } from '../auth.js';
 import * as xlsx from 'xlsx';
 
 const router = Router();
+router.use(authenticateToken, requireModuleAccess('sales-analytics'));
 
 function reportDate(value: unknown, endOfDay = false): Date | undefined {
   if (typeof value !== 'string' || !value) return undefined;

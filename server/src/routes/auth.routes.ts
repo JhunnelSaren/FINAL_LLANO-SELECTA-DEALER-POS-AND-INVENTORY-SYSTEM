@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import prisma from '../db.js';
 import { generateToken, authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { parseUserPermissions } from '../permissions.js';
 import { sendPasswordResetEmail, maskEmail } from '../email.js';
 
 const router = Router();
@@ -30,6 +31,7 @@ router.post('/login', async (req, res: Response) => {
         role: true,
         passwordHash: true,
         status: true,
+        permissions: true,
       },
     });
 
@@ -68,6 +70,7 @@ router.post('/login', async (req, res: Response) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      permissions: parseUserPermissions(user.permissions, user.role),
     };
 
     const token = generateToken(safeUser);
@@ -95,13 +98,17 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res: Resp
         role: true,
         phone: true,
         status: true,
+        permissions: true,
         lastLogin: true,
       },
     });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.json(user);
+    res.json({
+      ...user,
+      permissions: parseUserPermissions(user.permissions, user.role),
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

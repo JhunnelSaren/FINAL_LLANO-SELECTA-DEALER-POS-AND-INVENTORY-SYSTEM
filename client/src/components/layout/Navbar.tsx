@@ -26,7 +26,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, hasModuleAccess } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -79,8 +79,23 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     }
   };
 
+  const hasSalesReportsModule =
+    hasModuleAccess('sales-reports') || hasModuleAccess('sales-quota') || hasModuleAccess('sales-analytics');
+
+  const canOpenModule = (moduleId: string) => {
+    if (isAdmin) return true;
+    if (moduleId === 'sales-reports') return hasSalesReportsModule;
+    if (moduleId === 'dashboard' || moduleId === 'orders-delivery' || moduleId === 'inventory' || moduleId === 'stores-freezers') {
+      return hasModuleAccess(moduleId);
+    }
+    return false;
+  };
+
   const openNotification = async (item: any) => {
-    setActiveTab(item.module || 'dashboard');
+    const targetModule = item.module || 'dashboard';
+    if (canOpenModule(targetModule)) {
+      setActiveTab(targetModule);
+    }
     setNotificationsOpen(false);
     if (!item.isRead) {
       try {
@@ -168,7 +183,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   ];
   const visibleNavItems = isAdmin
     ? navItems
-    : navItems.filter(item => item.id !== 'stores-freezers');
+    : navItems.filter((item) => {
+        if (item.id === 'sales-reports') {
+          return hasModuleAccess('sales-reports') || hasModuleAccess('sales-quota') || hasModuleAccess('sales-analytics');
+        }
+        return hasModuleAccess(item.id as 'dashboard' | 'orders-delivery' | 'inventory' | 'stores-freezers');
+      });
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm no-print">

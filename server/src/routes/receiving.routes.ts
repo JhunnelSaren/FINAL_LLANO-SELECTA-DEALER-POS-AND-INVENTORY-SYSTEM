@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireRole, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { storeUploadedFile, upload } from '../upload.js';
 
 const router = Router();
@@ -37,7 +37,7 @@ function isAllowedPhotoUrl(url: string): boolean {
 }
 
 // GET /api/stock-receiving
-router.get('/', authenticateToken, async (_req, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('orders-delivery'), async (_req, res: Response) => {
   try {
     const records = await prisma.stockReceiving.findMany({
       include: {
@@ -63,7 +63,7 @@ router.get('/', authenticateToken, async (_req, res: Response) => {
 });
 
 // POST /api/stock-receiving/upload (Upload a single receipt photo and return its stored URL)
-router.post('/upload', authenticateToken, upload.single('file'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/upload', authenticateToken, requireModuleAccess('orders-delivery'), upload.single('file'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Choose an image or PDF receipt file to upload.' });
@@ -81,7 +81,7 @@ const uploadReceivingPhotos = upload.fields([
 ]);
 
 // POST /api/stock-receiving (Record freezer van stock and atomically update inventory)
-router.post('/', authenticateToken, uploadReceivingPhotos, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', authenticateToken, requireModuleAccess('orders-delivery'), uploadReceivingPhotos, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { poNumber, bodegaOrderId, truckPlate, driverInfo, receiverName, checkerName, arrivalDate, remarks } = req.body;
     if (!poNumber?.trim() || !truckPlate?.trim()) {

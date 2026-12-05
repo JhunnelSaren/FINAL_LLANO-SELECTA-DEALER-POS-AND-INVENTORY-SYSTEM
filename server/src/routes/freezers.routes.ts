@@ -1,12 +1,12 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { storeUploadedFile, upload } from '../upload.js';
 
 const router = Router();
 
 // GET /api/freezers
-router.get('/', authenticateToken, requireRole('Admin'), async (req, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('stores-freezers'), async (req, res: Response) => {
   const { status, area, search, customerId } = req.query;
   try {
     const where: any = {};
@@ -39,7 +39,7 @@ router.get('/', authenticateToken, requireRole('Admin'), async (req, res: Respon
           orderBy: { scannedAt: 'desc' },
           take: 5,
         },
-        transactions: { orderBy: { createdAt: 'desc' }, take: 25 },
+        transactions: { orderBy: { createdAt: 'desc' }, take: 50 },
       },
       orderBy: { serialNumber: 'asc' },
     });
@@ -74,8 +74,8 @@ router.get('/', authenticateToken, requireRole('Admin'), async (req, res: Respon
 });
 
 // POST /api/freezers (Register Selecta freezer asset)
-router.post('/', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
-  const { serialNumber, barcode, model, assignedStoreId, area, condition, notes, totalFee, productAllocation, processingFee, feePaymentRef } = req.body;
+router.post('/', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
+  const { serialNumber, barcode, model, assignedStoreId, area, condition, status, notes, totalFee, productAllocation, processingFee, feePaymentRef } = req.body;
   try {
     if (!serialNumber || !barcode || !model) {
       return res.status(400).json({ error: 'Serial number, barcode, and model are required.' });
@@ -94,52 +94,70 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
     let assignedStoreName: string | null = null;
     let assignedOwner: string | null = null;
     let assignedCustomer: Awaited<ReturnType<typeof prisma.customer.findUnique>> = null;
+    const requestedStoreId = typeof assignedStoreId === 'string' && assignedStoreId.trim() ? assignedStoreId.trim() : '';
+    const isPersonalDealerUse = status === 'Dealer Personal Use' && !requestedStoreId;
 
-    if (assignedStoreId) {
-      assignedCustomer = await prisma.customer.findUnique({ where: { id: assignedStoreId } });
+    if (requestedStoreId) {
+      assignedCustomer = await prisma.customer.findUnique({ where: { id: requestedStoreId } });
       if (!assignedCustomer || assignedCustomer.status !== 'Active') return res.status(400).json({ error: 'Choose an active store for this freezer.' });
       assignedStoreName = assignedCustomer.storeName;
       assignedOwner = assignedCustomer.ownerName;
+    } else if (isPersonalDealerUse) {
+      assignedStoreName = 'Dealer Bodega (Personal Use)';
+      assignedOwner = 'Dealer';
     }
 
     const nextDueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const freezerId = `FRZ-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const resolvedStatus = assignedCustomer
+      ? 'Active'
+      : status && ['Dealer Personal Use', 'Under Maintenance', 'Returned', 'Unassigned', 'Damaged'].includes(String(status))
+        ? String(status)
+        : 'Unassigned';
 
-    const freezer = await prisma.$transaction(async tx => {
-      const created = await tx.freezer.create({
+    // Use batch $transaction([...]) for PgBouncer (port 6543) compatibility.
+    const writeBatch: any[] = [
+      prisma.freezer.create({
         data: {
-          id: `FRZ-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          id: freezerId,
           serialNumber: serialNumber.trim(),
           barcode: barcode.trim(),
           model: model.trim(),
-          assignedStoreId: assignedStoreId || null,
+          assignedStoreId: assignedCustomer?.id || null,
           assignedStoreName,
           assignedOwner,
           area: assignedCustomer?.area || area || 'Valencia',
-          status: assignedStoreId ? 'Active' : 'Unassigned',
+          status: resolvedStatus,
           custodyDate: new Date(),
           totalFee: Number(totalFee) || 10000.00,
           productAllocation: Number(productAllocation) || 9000.00,
           processingFee: Number(processingFee) || 1000.00,
           feePaymentRef: feePaymentRef || null,
-          condition: condition || 'Good',
+          condition: condition || (resolvedStatus === 'Damaged' ? 'Damaged' : 'Good'),
           nextDueAt: nextDueDate,
           notes: notes || null,
         },
-      });
-      await tx.freezerTransaction.create({
+      }),
+      prisma.freezerTransaction.create({
         data: {
-          freezerId: created.id,
-          action: assignedCustomer ? 'Assigned' : 'Registered',
-          toCustomerId: assignedCustomer?.id,
-          toStoreName: assignedCustomer?.storeName,
-          toArea: assignedCustomer?.area,
-          reason: assignedCustomer ? 'Freezer assigned during registration.' : 'Freezer registered as unassigned.',
+          freezerId,
+          action: assignedCustomer ? 'Assigned' : isPersonalDealerUse ? 'Dealer Personal Use' : 'Registered',
+          toCustomerId: assignedCustomer?.id || null,
+          toStoreName: assignedCustomer?.storeName || (isPersonalDealerUse ? 'Dealer Bodega (Personal Use)' : 'Dealer Bodega Freezers'),
+          toArea: assignedCustomer?.area || 'Bodega',
+          reason: assignedCustomer
+            ? 'Freezer assigned during registration.'
+            : isPersonalDealerUse
+              ? 'Registered in Dealer Bodega Freezers for personal dealer use.'
+              : 'Freezer registered in Dealer Bodega Freezers (not yet deployed).',
           performedBy: req.user?.name || 'Staff',
         },
-      });
-      if (assignedCustomer) await tx.customer.update({ where: { id: assignedCustomer.id }, data: { freezerSerial: created.serialNumber } });
-      return created;
-    });
+      }),
+    ];
+    if (assignedCustomer) {
+      writeBatch.push(prisma.customer.update({ where: { id: assignedCustomer.id }, data: { freezerSerial: serialNumber.trim() } }));
+    }
+    const [freezer] = await prisma.$transaction(writeBatch);
 
     await recordAudit('Register Freezer', 'Freezers', req.user?.name || 'Staff', { serialNumber: freezer.serialNumber });
     res.status(201).json(freezer);
@@ -149,42 +167,47 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
 });
 
 // PUT /api/freezers/:id
-router.put('/:id', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/:id', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const { serialNumber, barcode, model, assignedStoreId, area, custodyDate, status, condition, notes, totalFee, productAllocation, processingFee, feePaymentStatus, feePaymentRef } = req.body;
   try {
-    let assignedStoreName: string | null = undefined as any;
-    let assignedOwner: string | null = undefined as any;
-
-    if (assignedStoreId !== undefined) {
-      if (assignedStoreId) {
-        const store = await prisma.customer.findUnique({ where: { id: assignedStoreId } });
-        if (store) {
-          assignedStoreName = store.storeName;
-          assignedOwner = store.ownerName;
-        }
-      } else {
-        assignedStoreName = null;
-        assignedOwner = null;
-      }
-    }
-
     const previous = await prisma.freezer.findUnique({ where: { id } });
     if (!previous) return res.status(404).json({ error: 'Freezer not found.' });
-    if (assignedStoreId && assignedStoreId !== previous.assignedStoreId) {
-      const destination = await prisma.customer.findUnique({ where: { id: assignedStoreId } });
-      if (!destination || destination.status !== 'Active') return res.status(400).json({ error: 'Choose an active store for this freezer.' });
+
+    const nextStatus = status !== undefined ? String(status) : previous.status;
+    const effectiveStoreIdInput = status === 'Dealer Personal Use'
+      ? ''
+      : assignedStoreId === undefined
+        ? previous.assignedStoreId
+        : (typeof assignedStoreId === 'string' && assignedStoreId.trim() ? assignedStoreId.trim() : null);
+
+    let destination: Awaited<ReturnType<typeof prisma.customer.findUnique>> = null;
+    let assignedStoreName: string | null | undefined = undefined;
+    let assignedOwner: string | null | undefined = undefined;
+
+    if (effectiveStoreIdInput) {
+      destination = await prisma.customer.findUnique({ where: { id: effectiveStoreIdInput } });
+      if (!destination || (effectiveStoreIdInput !== previous.assignedStoreId && destination.status !== 'Active')) {
+        return res.status(400).json({ error: 'Choose an active store for this freezer.' });
+      }
+      assignedStoreName = destination.storeName;
+      assignedOwner = destination.ownerName;
+    } else if (assignedStoreId !== undefined || status === 'Dealer Personal Use') {
+      assignedStoreName = nextStatus === 'Dealer Personal Use' ? 'Dealer Bodega (Personal Use)' : null;
+      assignedOwner = nextStatus === 'Dealer Personal Use' ? 'Dealer' : null;
     }
-    const updated = await prisma.$transaction(async tx => {
-      const changed = await tx.freezer.update({
+
+    const nextSerial = serialNumber?.trim() || previous.serialNumber;
+    const writeBatch: any[] = [
+      prisma.freezer.update({
         where: { id },
         data: {
           serialNumber: serialNumber?.trim(),
           barcode: barcode?.trim(),
           model: model?.trim(),
-          area: area || undefined,
+          area: destination?.area || area || undefined,
           custodyDate: custodyDate ? new Date(custodyDate) : undefined,
-          assignedStoreId: assignedStoreId !== undefined ? (assignedStoreId || null) : undefined,
+          assignedStoreId: assignedStoreId !== undefined || status === 'Dealer Personal Use' ? (effectiveStoreIdInput || null) : undefined,
           assignedStoreName,
           assignedOwner,
           status,
@@ -196,35 +219,58 @@ router.put('/:id', authenticateToken, requireRole('Admin'), async (req: Authenti
           feePaymentStatus,
           feePaymentRef,
         },
-      });
-      const assignmentChanged = assignedStoreId !== undefined && assignedStoreId !== previous.assignedStoreId;
-      const statusChanged = status !== undefined && status !== previous.status;
-      const areaChanged = area !== undefined && area !== previous.area;
-      if (assignmentChanged || statusChanged || areaChanged) {
-        const destinationId = assignedStoreId === undefined ? previous.assignedStoreId : assignedStoreId;
-        const destination = destinationId ? await tx.customer.findUnique({ where: { id: destinationId } }) : null;
-        if (assignmentChanged && previous.assignedStoreId) await tx.customer.updateMany({ where: { id: previous.assignedStoreId, freezerSerial: previous.serialNumber }, data: { freezerSerial: null } });
-        if (assignmentChanged && destination) await tx.customer.update({ where: { id: destination.id }, data: { freezerSerial: changed.serialNumber } });
-        await tx.freezerTransaction.create({
-          data: {
-            freezerId: id,
-            action: assignmentChanged ? (destination ? 'Assignment Updated' : 'Unassigned') : statusChanged ? 'Status Updated' : 'Area Updated',
-            fromCustomerId: previous.assignedStoreId,
-            fromStoreName: previous.assignedStoreName,
-            fromArea: previous.area,
-            toCustomerId: destination?.id,
-            toStoreName: destination?.storeName,
-            toArea: destination?.area,
-            reason: 'Details updated in the freezer edit form.',
-            performedBy: req.user?.name || 'Staff',
-          },
-        });
-      }
-      if (serialNumber && serialNumber.trim() !== previous.serialNumber && previous.assignedStoreId) {
-        await tx.customer.updateMany({ where: { id: previous.assignedStoreId, freezerSerial: previous.serialNumber }, data: { freezerSerial: serialNumber.trim() } });
-      }
-      return changed;
-    });
+      }),
+    ];
+
+    const resolvedNextStoreId = assignedStoreId !== undefined || status === 'Dealer Personal Use'
+      ? (effectiveStoreIdInput || null)
+      : previous.assignedStoreId;
+    const assignmentChanged = resolvedNextStoreId !== previous.assignedStoreId;
+    const statusChanged = status !== undefined && status !== previous.status;
+    const areaChanged = area !== undefined && area !== previous.area;
+
+    if (assignmentChanged && previous.assignedStoreId) {
+      writeBatch.push(prisma.customer.updateMany({
+        where: { id: previous.assignedStoreId, freezerSerial: previous.serialNumber },
+        data: { freezerSerial: null },
+      }));
+    }
+    if (assignmentChanged && destination) {
+      writeBatch.push(prisma.customer.update({
+        where: { id: destination.id },
+        data: { freezerSerial: nextSerial },
+      }));
+    } else if (!assignmentChanged && serialNumber && serialNumber.trim() !== previous.serialNumber && previous.assignedStoreId) {
+      writeBatch.push(prisma.customer.updateMany({
+        where: { id: previous.assignedStoreId, freezerSerial: previous.serialNumber },
+        data: { freezerSerial: serialNumber.trim() },
+      }));
+    }
+
+    if (assignmentChanged || statusChanged || areaChanged) {
+      writeBatch.push(prisma.freezerTransaction.create({
+        data: {
+          freezerId: id,
+          action: assignmentChanged
+            ? (destination ? 'Assigned' : nextStatus === 'Dealer Personal Use' ? 'Dealer Personal Use' : 'Returned to Bodega')
+            : statusChanged
+              ? 'Status Updated'
+              : 'Area Updated',
+          fromCustomerId: previous.assignedStoreId,
+          fromStoreName: previous.assignedStoreName || 'Dealer Bodega Freezers',
+          fromArea: previous.area,
+          toCustomerId: destination?.id || null,
+          toStoreName: destination?.storeName || (nextStatus === 'Dealer Personal Use' ? 'Dealer Bodega (Personal Use)' : 'Dealer Bodega Freezers'),
+          toArea: destination?.area || (destination ? undefined : 'Bodega'),
+          reason: nextStatus === 'Dealer Personal Use' && statusChanged
+            ? 'Marked for personal use by dealer in Dealer Bodega Freezers.'
+            : 'Details updated in the freezer edit form.',
+          performedBy: req.user?.name || 'Staff',
+        },
+      }));
+    }
+
+    const [updated] = await prisma.$transaction(writeBatch);
 
     await recordAudit('Update Freezer', 'Freezers', req.user?.name || 'Staff', { id, serial: updated.serialNumber });
     res.json(updated);
@@ -233,7 +279,7 @@ router.put('/:id', authenticateToken, requireRole('Admin'), async (req: Authenti
   }
 });
 
-router.post('/:id/transfer', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/transfer', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const customerId = String(req.body.customerId || '').trim();
   const reason = String(req.body.reason || '').trim();
@@ -245,37 +291,94 @@ router.post('/:id/transfer', authenticateToken, requireRole('Admin'), async (req
     if (!destination || destination.status !== 'Active') return res.status(400).json({ error: 'Choose an active destination store.' });
     if (destination.id === freezer.assignedStoreId) return res.status(400).json({ error: 'Choose a different destination store.' });
     if (freezer.status === 'Damaged') return res.status(409).json({ error: 'A damaged freezer must be repaired before it can be transferred.' });
-    const updated = await prisma.$transaction(async tx => {
-      if (freezer.assignedStoreId) await tx.customer.updateMany({ where: { id: freezer.assignedStoreId, freezerSerial: freezer.serialNumber }, data: { freezerSerial: null } });
-      const result = await tx.freezer.update({ where: { id }, data: { assignedStoreId: destination.id, assignedStoreName: destination.storeName, assignedOwner: destination.ownerName, area: destination.area, status: 'Active', custodyDate: new Date() } });
-      await tx.customer.update({ where: { id: destination.id }, data: { freezerSerial: freezer.serialNumber } });
-      await tx.freezerTransaction.create({ data: { freezerId: id, action: 'Transfer', fromCustomerId: freezer.assignedStoreId, fromStoreName: freezer.assignedStoreName, fromArea: freezer.area, toCustomerId: destination.id, toStoreName: destination.storeName, toArea: destination.area, reason, performedBy: req.user?.name || 'Staff' } });
-      return result;
-    });
-    await recordAudit('Transfer Freezer', 'Freezers', req.user?.name || 'Staff', { freezerId: id, serialNumber: freezer.serialNumber, fromStore: freezer.assignedStoreName, toStore: destination.storeName, reason });
+
+    const writeBatch: any[] = [];
+    if (freezer.assignedStoreId) {
+      writeBatch.push(prisma.customer.updateMany({
+        where: { id: freezer.assignedStoreId, freezerSerial: freezer.serialNumber },
+        data: { freezerSerial: null },
+      }));
+    }
+    const updateIndex = writeBatch.length;
+    writeBatch.push(prisma.freezer.update({
+      where: { id },
+      data: {
+        assignedStoreId: destination.id,
+        assignedStoreName: destination.storeName,
+        assignedOwner: destination.ownerName,
+        area: destination.area,
+        status: 'Active',
+        custodyDate: new Date(),
+      },
+    }));
+    writeBatch.push(prisma.customer.update({
+      where: { id: destination.id },
+      data: { freezerSerial: freezer.serialNumber },
+    }));
+    writeBatch.push(prisma.freezerTransaction.create({
+      data: {
+        freezerId: id,
+        action: freezer.assignedStoreId ? 'Transfer' : 'Deployed to Store',
+        fromCustomerId: freezer.assignedStoreId,
+        fromStoreName: freezer.assignedStoreName || 'Dealer Bodega Freezers',
+        fromArea: freezer.area || 'Bodega',
+        toCustomerId: destination.id,
+        toStoreName: destination.storeName,
+        toArea: destination.area,
+        reason,
+        performedBy: req.user?.name || 'Staff',
+      },
+    }));
+    const batchResults = await prisma.$transaction(writeBatch);
+    const updated = batchResults[updateIndex];
+
+    await recordAudit('Transfer Freezer', 'Freezers', req.user?.name || 'Staff', { freezerId: id, serialNumber: freezer.serialNumber, fromStore: freezer.assignedStoreName || 'Dealer Bodega Freezers', toStore: destination.storeName, reason });
     res.json(updated);
   } catch (err: any) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/:id/pull-out', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/pull-out', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const reason = String(req.body.reason || '').trim();
   if (!reason) return res.status(400).json({ error: 'Enter why the freezer is being pulled out.' });
   try {
     const freezer = await prisma.freezer.findUnique({ where: { id } });
     if (!freezer) return res.status(404).json({ error: 'Freezer not found.' });
-    const updated = await prisma.$transaction(async tx => {
-      if (freezer.assignedStoreId) await tx.customer.updateMany({ where: { id: freezer.assignedStoreId, freezerSerial: freezer.serialNumber }, data: { freezerSerial: null } });
-      const result = await tx.freezer.update({ where: { id }, data: { assignedStoreId: null, assignedStoreName: null, assignedOwner: null, status: 'Returned' } });
-      await tx.freezerTransaction.create({ data: { freezerId: id, action: 'Pull Out', fromCustomerId: freezer.assignedStoreId, fromStoreName: freezer.assignedStoreName, fromArea: freezer.area, reason, performedBy: req.user?.name || 'Staff' } });
-      return result;
-    });
+
+    const writeBatch: any[] = [];
+    if (freezer.assignedStoreId) {
+      writeBatch.push(prisma.customer.updateMany({
+        where: { id: freezer.assignedStoreId, freezerSerial: freezer.serialNumber },
+        data: { freezerSerial: null },
+      }));
+    }
+    const updateIndex = writeBatch.length;
+    writeBatch.push(prisma.freezer.update({
+      where: { id },
+      data: { assignedStoreId: null, assignedStoreName: null, assignedOwner: null, status: 'Returned' },
+    }));
+    writeBatch.push(prisma.freezerTransaction.create({
+      data: {
+        freezerId: id,
+        action: 'Pull Out',
+        fromCustomerId: freezer.assignedStoreId,
+        fromStoreName: freezer.assignedStoreName,
+        fromArea: freezer.area,
+        toStoreName: 'Dealer Bodega Freezers',
+        toArea: 'Bodega',
+        reason,
+        performedBy: req.user?.name || 'Staff',
+      },
+    }));
+    const batchResults = await prisma.$transaction(writeBatch);
+    const updated = batchResults[updateIndex];
+
     await recordAudit('Pull Out Freezer', 'Freezers', req.user?.name || 'Staff', { freezerId: id, serialNumber: freezer.serialNumber, fromStore: freezer.assignedStoreName, reason });
     res.json(updated);
   } catch (err: any) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/:id/damaged', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/damaged', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const reason = String(req.body.reason || '').trim();
   if (!reason) return res.status(400).json({ error: 'Describe the freezer damage.' });
@@ -283,18 +386,17 @@ router.post('/:id/damaged', authenticateToken, requireRole('Admin'), async (req:
     const freezer = await prisma.freezer.findUnique({ where: { id } });
     if (!freezer) return res.status(404).json({ error: 'Freezer not found.' });
     if (freezer.status === 'Damaged') return res.status(409).json({ error: 'This freezer is already marked as damaged.' });
-    const updated = await prisma.$transaction(async tx => {
-      const result = await tx.freezer.update({ where: { id }, data: { status: 'Damaged', condition: 'Damaged' } });
-      await tx.freezerTransaction.create({ data: { freezerId: id, action: 'Damaged', fromCustomerId: freezer.assignedStoreId, fromStoreName: freezer.assignedStoreName, fromArea: freezer.area, reason, performedBy: req.user?.name || 'Staff' } });
-      return result;
-    });
+    const [updated] = await prisma.$transaction([
+      prisma.freezer.update({ where: { id }, data: { status: 'Damaged', condition: 'Damaged' } }),
+      prisma.freezerTransaction.create({ data: { freezerId: id, action: 'Damaged', fromCustomerId: freezer.assignedStoreId, fromStoreName: freezer.assignedStoreName || 'Dealer Bodega Freezers', fromArea: freezer.area, reason, performedBy: req.user?.name || 'Staff' } }),
+    ]);
     await recordAudit('Report Freezer Damage', 'Freezers', req.user?.name || 'Staff', { freezerId: id, serialNumber: freezer.serialNumber, store: freezer.assignedStoreName, reason });
     res.json(updated);
   } catch (err: any) { res.status(500).json({ error: err.message }); }
 });
 
 // POST /api/freezers/:id/verify (Record monthly Timemark verification)
-router.post('/:id/verify', authenticateToken, requireRole('Admin'), upload.single('photo'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/verify', authenticateToken, requireModuleAccess('stores-freezers'), upload.single('photo'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const { verificationMonth, scannedAt, barcodeScanned, staffName, notes } = req.body;
   try {
@@ -367,7 +469,7 @@ router.post('/:id/verify', authenticateToken, requireRole('Admin'), upload.singl
 });
 
 // PUT /api/freezers/verifications/:verId/review (Review/Reject verification photo)
-router.put('/verifications/:verId/review', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/verifications/:verId/review', authenticateToken, requireModuleAccess('stores-freezers'), async (req: AuthenticatedRequest, res: Response) => {
   const { verId } = req.params;
   const { status, reviewNotes } = req.body;
   try {

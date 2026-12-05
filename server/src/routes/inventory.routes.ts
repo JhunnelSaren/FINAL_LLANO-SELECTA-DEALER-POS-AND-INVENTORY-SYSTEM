@@ -1,13 +1,13 @@
 import { Router, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireRole, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import * as xlsx from 'xlsx';
 
 const router = Router();
 
 // GET /api/inventory/ledger
-router.get('/ledger', authenticateToken, async (req, res: Response) => {
+router.get('/ledger', authenticateToken, requireModuleAccess('inventory'), async (req, res: Response) => {
   const { productId, movementType, search, dateFrom, dateTo } = req.query;
   const requestedPage = Number.parseInt(String(req.query.page || '1'), 10);
   const requestedLimit = Number.parseInt(String(req.query.limit || '50'), 10);
@@ -56,7 +56,7 @@ router.get('/ledger', authenticateToken, async (req, res: Response) => {
 });
 
 // GET /api/inventory/bo (Damaged & Quarantined items)
-router.get('/bo', authenticateToken, async (req, res: Response) => {
+router.get('/bo', authenticateToken, requireModuleAccess('inventory'), async (req, res: Response) => {
   const { disposition, search } = req.query;
   try {
     const where: any = {};
@@ -189,7 +189,7 @@ router.post('/bo/:id/disposition', authenticateToken, requireRole('Admin'), asyn
 });
 
 // GET /api/inventory/low-stock
-router.get('/low-stock', authenticateToken, async (_req, res: Response) => {
+router.get('/low-stock', authenticateToken, requireModuleAccess('inventory'), async (_req, res: Response) => {
   try {
     const products = await prisma.product.findMany();
     const lowStock = products
@@ -208,7 +208,7 @@ router.get('/low-stock', authenticateToken, async (_req, res: Response) => {
 });
 
 // GET /api/inventory/export
-router.get('/export', authenticateToken, async (_req, res: Response) => {
+router.get('/export', authenticateToken, requireModuleAccess('inventory'), async (_req, res: Response) => {
   try {
     const products = await prisma.product.findMany({ orderBy: { category: 'asc' } });
     const rows = products.map((p) => ({
@@ -242,7 +242,7 @@ router.get('/export', authenticateToken, async (_req, res: Response) => {
 });
 
 // GET /api/inventory/adjustment-requests (List pending and reviewed requests)
-router.get('/adjustment-requests', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/adjustment-requests', authenticateToken, requireModuleAccess('inventory'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const rows = (prisma as any).stockAdjustmentRequest
       ? await (prisma as any).stockAdjustmentRequest.findMany({
@@ -261,7 +261,7 @@ router.get('/adjustment-requests', authenticateToken, async (req: AuthenticatedR
 });
 
 // POST /api/inventory/adjustment-requests (Staff/Admin submits stock edit request for Admin permission)
-router.post('/adjustment-requests', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/adjustment-requests', authenticateToken, requireModuleAccess('inventory'), async (req: AuthenticatedRequest, res: Response) => {
   const { productId, requestedChange, reason, notes } = req.body;
   try {
     if (!productId || requestedChange === undefined || !reason) {

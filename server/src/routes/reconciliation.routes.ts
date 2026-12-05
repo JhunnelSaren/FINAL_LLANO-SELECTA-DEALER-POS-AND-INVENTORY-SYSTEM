@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
 import { Prisma } from '../../generated-prisma/index.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireRole, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 
 const router = Router();
 
@@ -236,7 +236,7 @@ async function finalizeReconciledRun(tx: Prisma.TransactionClient, runId: string
 }
 
 // GET /api/reconciliation (list or by query ?runId=)
-router.get('/', authenticateToken, async (req, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('sales-reports'), async (req, res: Response) => {
   const { runId } = req.query;
   if (runId) {
     return getRunReconciliation(String(runId), res);
@@ -262,12 +262,12 @@ router.get('/', authenticateToken, async (req, res: Response) => {
 });
 
 // GET /api/reconciliation/:runId (Get reconciliation draft calculations)
-router.get('/:runId', authenticateToken, async (req, res: Response) => {
+router.get('/:runId', authenticateToken, requireModuleAccess('sales-reports'), async (req, res: Response) => {
   return getRunReconciliation(req.params.runId, res);
 });
 
 // POST /api/reconciliation (submit with deliveryRunId in body)
-router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', authenticateToken, requireModuleAccess('sales-reports'), async (req: AuthenticatedRequest, res: Response) => {
   const runId = req.body.deliveryRunId || req.body.runId;
   if (!runId) {
     return res.status(400).json({ error: 'deliveryRunId is required.' });
@@ -280,7 +280,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Respo
 });
 
 // POST /api/reconciliation/:runId (Submit / Finalize reconciliation)
-router.post('/:runId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:runId', authenticateToken, requireModuleAccess('sales-reports'), async (req: AuthenticatedRequest, res: Response) => {
   return handlePostReconciliation(req, res);
 });
 

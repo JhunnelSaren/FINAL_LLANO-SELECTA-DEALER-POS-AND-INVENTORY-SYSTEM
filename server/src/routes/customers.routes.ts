@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import prisma from '../db.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { storeUploadedFile, upload } from '../upload.js';
 import { deactivateDormantCustomers } from '../customers.service.js';
 
@@ -52,7 +52,7 @@ router.get('/', authenticateToken, async (req, res: Response) => {
 });
 
 // POST /api/customers
-router.post('/', authenticateToken, requireRole('Admin'), upload.single('storePhoto'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', authenticateToken, requireModuleAccess('stores-freezers'), upload.single('storePhoto'), async (req: AuthenticatedRequest, res: Response) => {
   const { id, storeName, ownerName, contact, area, subArea, purok, route, address, notes, freezerSerial, dateAdded } = req.body;
   try {
     if (!storeName || !area) {
@@ -117,7 +117,7 @@ router.post('/', authenticateToken, requireRole('Admin'), upload.single('storePh
 });
 
 // PUT /api/customers/:id
-router.put('/:id', authenticateToken, requireRole('Admin'), upload.single('storePhoto'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/:id', authenticateToken, requireModuleAccess('stores-freezers'), upload.single('storePhoto'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const { storeName, ownerName, contact, area, subArea, purok, route, address, notes, status, freezerSerial, dateAdded } = req.body;
   try {
@@ -150,7 +150,7 @@ router.put('/:id', authenticateToken, requireRole('Admin'), upload.single('store
 });
 
 // GET /api/customers/:id/history
-router.get('/:id/history', authenticateToken, requireRole('Admin'), async (req, res: Response) => {
+router.get('/:id/history', authenticateToken, requireModuleAccess('stores-freezers'), async (req, res: Response) => {
   const { id } = req.params;
   try {
     const customer = await prisma.customer.findUnique({

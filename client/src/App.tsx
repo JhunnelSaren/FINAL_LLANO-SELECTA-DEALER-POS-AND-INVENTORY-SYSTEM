@@ -13,7 +13,7 @@ import Settings from './pages/Settings'
 export type ActiveTab = 'dashboard' | 'orders-delivery' | 'inventory' | 'stores-freezers' | 'sales-reports' | 'settings'
 
 function AppContent() {
-  const { user, isLoading: loading, idleWarningSeconds, resetInactivityTimer, logout } = useAuth()
+  const { user, isLoading: loading, idleWarningSeconds, resetInactivityTimer, logout, hasModuleAccess } = useAuth()
   const [activeTab, setActiveTab] = React.useState<string>('dashboard')
   const [ordersSubTab, setOrdersSubTab] = React.useState<OrdersDeliveryTab>('bookings')
   const [salesReportsSubTab, setSalesReportsSubTab] = React.useState<SalesReportsTab>('receipts')
@@ -32,7 +32,22 @@ function AppContent() {
   if (!user) return <Login />
 
   const isAdmin = user.role === 'Admin'
-  const displayedTab = !isAdmin && (activeTab === 'stores-freezers' || activeTab === 'settings') ? 'dashboard' : activeTab
+  const canDashboard = isAdmin || hasModuleAccess('dashboard')
+  const canOrdersDelivery = isAdmin || hasModuleAccess('orders-delivery')
+  const canInventory = isAdmin || hasModuleAccess('inventory')
+  const canStoresFreezers = isAdmin || hasModuleAccess('stores-freezers')
+  const canSalesReports =
+    isAdmin || hasModuleAccess('sales-reports') || hasModuleAccess('sales-quota') || hasModuleAccess('sales-analytics')
+
+  const allowedTabs = [
+    ...(canDashboard ? ['dashboard'] : []),
+    ...(canOrdersDelivery ? ['orders-delivery'] : []),
+    ...(canInventory ? ['inventory'] : []),
+    ...(canStoresFreezers ? ['stores-freezers'] : []),
+    ...(canSalesReports ? ['sales-reports'] : []),
+    ...(isAdmin ? ['settings'] : []),
+  ]
+  const displayedTab = allowedTabs.includes(activeTab) ? activeTab : (allowedTabs[0] || 'no-access')
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -65,11 +80,19 @@ function AppContent() {
         </div>
       )}
       <main className="max-w-screen-2xl mx-auto px-4 py-6">
-        {displayedTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} setOrdersSubTab={setOrdersSubTab} setSalesReportsSubTab={setSalesReportsSubTab} />}
-        {displayedTab === 'orders-delivery' && <OrdersDelivery activeSubTab={ordersSubTab} setActiveSubTab={setOrdersSubTab} onOpenReconciliation={() => { setSalesReportsSubTab('collection'); setActiveTab('sales-reports') }} />}
-        {displayedTab === 'inventory' && <Inventory />}
-        {displayedTab === 'stores-freezers' && isAdmin && <StoresFreezers />}
-        {displayedTab === 'sales-reports' && <SalesReports activeTab={salesReportsSubTab} setActiveTab={setSalesReportsSubTab} />}
+        {displayedTab === 'no-access' && (
+          <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center max-w-lg mx-auto mt-10 shadow-sm">
+            <h2 className="text-lg font-bold text-slate-800">Module Access Stopped</h2>
+            <p className="text-sm text-slate-600 mt-2">
+              Your account currently has no enabled modules. Please contact the Dealer Admin to grant access to the modules you need.
+            </p>
+          </div>
+        )}
+        {displayedTab === 'dashboard' && canDashboard && <Dashboard setActiveTab={setActiveTab} setOrdersSubTab={setOrdersSubTab} setSalesReportsSubTab={setSalesReportsSubTab} />}
+        {displayedTab === 'orders-delivery' && canOrdersDelivery && <OrdersDelivery activeSubTab={ordersSubTab} setActiveSubTab={setOrdersSubTab} onOpenReconciliation={(isAdmin || hasModuleAccess('sales-reports')) ? () => { setSalesReportsSubTab('collection'); setActiveTab('sales-reports') } : undefined} />}
+        {displayedTab === 'inventory' && canInventory && <Inventory />}
+        {displayedTab === 'stores-freezers' && canStoresFreezers && <StoresFreezers />}
+        {displayedTab === 'sales-reports' && canSalesReports && <SalesReports activeTab={salesReportsSubTab} setActiveTab={setSalesReportsSubTab} />}
         {displayedTab === 'settings' && isAdmin && <Settings />}
       </main>
     </div>

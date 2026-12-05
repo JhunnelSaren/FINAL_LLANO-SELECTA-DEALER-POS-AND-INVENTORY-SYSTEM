@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { User } from '../types';
 import { apiRequest, getAuthToken } from '../utils/api';
+import { ModuleKey, hasModulePermission } from '../utils/permissions';
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes of inactivity
 const WARNING_WINDOW_MS = 60 * 1000; // Warn 60 seconds before auto-logout
@@ -18,6 +19,7 @@ interface AuthContextType {
   resetInactivityTimer: () => void;
   clearLogoutReason: () => void;
   isAdmin: boolean;
+  hasModuleAccess: (moduleKey: ModuleKey) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -112,6 +114,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     verifyUser();
   }, [token, logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    let lastRefresh = Date.now();
+    const refreshPermissions = async () => {
+      const now = Date.now();
+      if (now - lastRefresh < 15000) return;
+      lastRefresh = now;
+      try {
+        const freshUser = await apiRequest<User>('/auth/me');
+        setUser(freshUser);
+        const storage = localStorage.getItem('llano_token') || localStorage.getItem('token')
+          ? localStorage
+          : sessionStorage;
+        storage.setItem('llano_user', JSON.stringify(freshUser));
+      } catch {
+        // Ignore transient offline refresh issues.
+      }
+    };
+    const onFocus = () => { void refreshPermissions(); };
+    window.addEventListener('focus', onFocus);
+    const interval = window.setInterval(() => { void refreshPermissions(); }, 30000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(interval);
+    };
+  }, [token]);
 
   useEffect(() => {
     const handleExpired = () => logout('Your session expired. Please sign in again.');
@@ -214,6 +243,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isAdmin = user?.role === 'Admin';
+  const hasModuleAccess = useCallback(
+    (moduleKey: ModuleKey) => hasModulePermission(user, moduleKey),
+    [user],
+  );
 
   return (
     <AuthContext.Provider
@@ -228,6 +261,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resetInactivityTimer,
         clearLogoutReason,
         isAdmin,
+        hasModuleAccess,
       }}
     >
       {children}

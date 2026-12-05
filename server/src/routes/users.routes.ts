@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import prisma from '../db.js';
 import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { DEFAULT_STAFF_MODULES, normalizeModuleKeys, parseUserPermissions, serializeUserPermissions } from '../permissions.js';
 
 const router = Router();
 const safeUserFields = {
@@ -13,20 +14,29 @@ const safeUserFields = {
   role: true,
   phone: true,
   status: true,
+  permissions: true,
   lastLogin: true,
   createdAt: true,
 } as const;
 
+function formatSafeUser<T extends { role: string; permissions?: string | null }>(user: T) {
+  return {
+    ...user,
+    permissions: parseUserPermissions(user.permissions, user.role),
+  };
+}
+
 router.get('/', authenticateToken, requireRole('Admin'), async (_req, res: Response) => {
   try {
-    res.json(await prisma.user.findMany({ select: safeUserFields, orderBy: { createdAt: 'desc' } }));
+    const users = await prisma.user.findMany({ select: safeUserFields, orderBy: { createdAt: 'desc' } });
+    res.json(users.map(formatSafeUser));
   } catch {
     res.status(500).json({ error: 'Unable to load user accounts.' });
   }
 });
 
 router.post('/', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
-  const { username, name, email, role, password, phone, status } = req.body;
+  const { username, name, email, role, password, phone, status, permissions } = req.body;
   try {
     if (!username?.trim() || !name?.trim() || !email?.trim() || !password?.trim()) {
       return res.status(400).json({ error: 'Username, name, email, and password are required.' });
@@ -43,6 +53,13 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
       if (activeStaff >= 1) return res.status(409).json({ error: 'Only one active Staff account is allowed. Deactivate the current Staff account before activating another.' });
     }
 
+    if (permissions !== undefined && !Array.isArray(permissions)) {
+      return res.status(400).json({ error: 'Permissions must be a list of module keys.' });
+    }
+    const serializedPermissions = nextRole === 'Admin'
+      ? null
+      : serializeUserPermissions(permissions !== undefined ? permissions : DEFAULT_STAFF_MODULES);
+
     const newUser = await prisma.user.create({
       data: {
         username: normalizedUsername,
@@ -53,11 +70,12 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
         passwordHash: await bcrypt.hash(password.trim(), 10),
         phone: phone?.trim() || null,
         status: nextStatus,
+        permissions: serializedPermissions,
       },
       select: safeUserFields,
     });
     await recordAudit('Create User', 'Staff Management', req.user?.name || 'Admin', { username: newUser.username });
-    res.status(201).json(newUser);
+    res.status(201).json(formatSafeUser(newUser));
   } catch {
     res.status(500).json({ error: 'Unable to create this user account.' });
   }
@@ -65,7 +83,7 @@ router.post('/', authenticateToken, requireRole('Admin'), async (req: Authentica
 
 router.put('/:id', authenticateToken, requireRole('Admin'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
-  const { username, name, email, role, phone, status, password, newPassword } = req.body;
+  const { username, name, email, role, phone, status, password, newPassword, permissions } = req.body;
   try {
     const current = await prisma.user.findUnique({ where: { id } });
     if (!current) return res.status(404).json({ error: 'User account not found.' });
@@ -99,6 +117,15 @@ router.put('/:id', authenticateToken, requireRole('Admin'), async (req: Authenti
       if (otherActiveAdmins === 0) return res.status(400).json({ error: 'Keep at least one active Admin account.' });
     }
 
+    if (permissions !== undefined && !Array.isArray(permissions)) {
+      return res.status(400).json({ error: 'Permissions must be a list of module keys.' });
+    }
+    const nextPermissions = permissions === undefined
+      ? undefined
+      : nextRole === 'Admin'
+        ? null
+        : serializeUserPermissions(permissions);
+
     const passwordValue = String(password ?? newPassword ?? '').trim();
     const updated = await prisma.user.update({
       where: { id },
@@ -109,12 +136,18 @@ router.put('/:id', authenticateToken, requireRole('Admin'), async (req: Authenti
         role: role === undefined ? undefined : nextRole,
         status: status === undefined ? undefined : nextStatus,
         phone: phone === undefined ? undefined : (String(phone).trim() || null),
+        permissions: nextPermissions,
         passwordHash: passwordValue ? await bcrypt.hash(passwordValue, 10) : undefined,
       },
       select: safeUserFields,
     });
-    await recordAudit('Update User', 'Staff Management', req.user?.name || 'Admin', { userId: id, username: updated.username, status: updated.status });
-    res.json(updated);
+    await recordAudit('Update User', 'Staff Management', req.user?.name || 'Admin', {
+      userId: id,
+      username: updated.username,
+      status: updated.status,
+      ...(permissions !== undefined ? { modules: normalizeModuleKeys(permissions).join(', ') || 'none' } : {}),
+    });
+    res.json(formatSafeUser(updated));
   } catch {
     res.status(500).json({ error: 'Unable to update this user account.' });
   }

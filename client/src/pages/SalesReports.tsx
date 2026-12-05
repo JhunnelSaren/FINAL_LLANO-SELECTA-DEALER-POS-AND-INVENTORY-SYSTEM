@@ -1886,13 +1886,21 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 export default function SalesReports({ activeTab: controlledTab, setActiveTab: controlledSetTab }: { activeTab?: SalesReportsTab; setActiveTab?: (tab: SalesReportsTab) => void } = {}) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, hasModuleAccess } = useAuth();
   const [internalTab, setInternalTab] = useState<TabId>('receipts');
   const requestedTab = controlledTab ?? internalTab;
-  const staffAllowedTabs: TabId[] = ['receipts', 'collection'];
-  const activeTab = isAdmin || staffAllowedTabs.includes(requestedTab) ? requestedTab : 'receipts';
+  const visibleTabs = isAdmin
+    ? TABS
+    : TABS.filter((tab) => {
+        if (tab.id === 'receipts' || tab.id === 'collection') return hasModuleAccess('sales-reports');
+        if (tab.id === 'quota') return hasModuleAccess('sales-quota');
+        if (tab.id === 'reports') return hasModuleAccess('sales-analytics');
+        return false;
+      });
+  const activeTab = visibleTabs.some((tab) => tab.id === requestedTab)
+    ? requestedTab
+    : (visibleTabs[0]?.id ?? 'receipts');
   const setActiveTab = controlledSetTab ?? setInternalTab;
-  const visibleTabs = isAdmin ? TABS : TABS.filter(tab => staffAllowedTabs.includes(tab.id));
 
   return (
     <div className="min-h-screen bg-gray-50">

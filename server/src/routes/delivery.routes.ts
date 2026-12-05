@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import prisma from '../db.js';
-import { authenticateToken, recordAudit, AuthenticatedRequest } from '../auth.js';
+import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { calculateDeliveryAmounts, validateDeliveryQuantities } from '../delivery-calculations.js';
 
 const router = Router();
@@ -13,7 +13,7 @@ class DeliveryWorkflowError extends Error {
 }
 
 // GET /api/delivery-runs
-router.get('/', authenticateToken, async (req, res: Response) => {
+router.get('/', authenticateToken, requireModuleAccess('orders-delivery', 'sales-reports'), async (req, res: Response) => {
   const { status, route, area, date } = req.query;
   try {
     const where: any = {};
@@ -56,7 +56,7 @@ router.get('/', authenticateToken, async (req, res: Response) => {
 });
 
 // GET /api/delivery-runs/:id
-router.get('/:id', authenticateToken, async (req, res: Response) => {
+router.get('/:id', authenticateToken, requireModuleAccess('orders-delivery', 'sales-reports'), async (req, res: Response) => {
   const { id } = req.params;
   try {
     const run = await prisma.deliveryRun.findUnique({
@@ -120,7 +120,7 @@ router.get('/:id', authenticateToken, async (req, res: Response) => {
 });
 
 // POST /api/delivery-runs (Prepare & Load run)
-router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', authenticateToken, requireModuleAccess('orders-delivery'), async (req: AuthenticatedRequest, res: Response) => {
   const { route, area, deliveryDate, vehicle, driver, loader1, loader2, helper, collector, bookingIds, notes } = req.body;
   try {
     const deliveryArea = area || route;
@@ -207,7 +207,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Respo
 });
 
 // POST /api/delivery-runs/:id/dispatch (Check stock & dispatch vehicle)
-router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:id/dispatch', authenticateToken, requireModuleAccess('orders-delivery'), async (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   try {
     const run = await prisma.deliveryRun.findUnique({
@@ -340,7 +340,7 @@ router.post('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest
 });
 
 // POST /api/delivery-stops/:stopId/fail (Record failed / backload stop)
-router.post('/stops/:stopId/fail', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/stops/:stopId/fail', authenticateToken, requireModuleAccess('orders-delivery'), async (req: AuthenticatedRequest, res: Response) => {
   const { stopId } = req.params;
   const reason = String(req.body.reason || '').trim();
   if (!reason) return res.status(400).json({ error: 'Enter why this store could not receive the delivery.' });
@@ -411,7 +411,7 @@ router.post('/stops/:stopId/fail', authenticateToken, async (req: AuthenticatedR
   }
 });
 
-router.post('/stops/:stopId/record', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/stops/:stopId/record', authenticateToken, requireModuleAccess('orders-delivery'), async (req: AuthenticatedRequest, res: Response) => {
   const { stopId } = req.params;
   const {
     items: deliveredLines,
