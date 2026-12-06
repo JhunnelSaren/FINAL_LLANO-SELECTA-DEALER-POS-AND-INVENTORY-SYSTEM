@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import prisma from '../db.js';
 import { authenticateToken, requireModuleAccess, AuthenticatedRequest } from '../auth.js';
 import { manilaDayRange, manilaMonthYear } from '../business-time.js';
+import { getMonthlyQuotaSummary } from '../quota.service.js';
 
 const router = Router();
 
@@ -79,28 +80,13 @@ router.get('/', authenticateToken, requireModuleAccess('dashboard'), async (req:
       select: { id: true, serialNumber: true, barcode: true, assignedStoreName: true, nextDueAt: true },
     });
 
-    // 9. Current month's Selecta POS quota
-    let quota = await prisma.selectaPosQuota.findUnique({
-      where: { monthYear: currentMonthYear },
-      include: { entries: true },
-    });
+    // 9. Current month's Selecta POS quota (delivered bookings + manual POS entries)
+    const quota = await getMonthlyQuotaSummary(currentMonthYear);
 
-    if (!quota) {
-      const settings = await prisma.systemSetting.findFirst();
-      quota = await prisma.selectaPosQuota.create({
-        data: {
-          monthYear: currentMonthYear,
-          targetAmount: settings?.defaultQuotaTarget || 1000000.00,
-          recordedSales: 0.00,
-        },
-        include: { entries: true },
-      });
-    }
-
-    const quotaTarget = Number(quota.targetAmount);
-    const quotaAchieved = Number(quota.recordedSales);
-    const quotaPercentage = quotaTarget > 0 ? Number(((quotaAchieved / quotaTarget) * 100).toFixed(1)) : 0;
-    const quotaRemaining = Math.max(0, quotaTarget - quotaAchieved);
+    const quotaTarget = quota.target;
+    const quotaAchieved = quota.achieved;
+    const quotaPercentage = quota.percentage;
+    const quotaRemaining = quota.remaining;
     const isAdmin = req.user?.role === 'Admin';
 
     // Recent operational activity

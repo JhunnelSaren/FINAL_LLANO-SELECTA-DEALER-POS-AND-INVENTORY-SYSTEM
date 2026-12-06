@@ -62,6 +62,9 @@ interface Quota {
   monthYear: string;
   target: number;
   achieved: number;
+  deliveredSales?: number;
+  deliveredOrdersCount?: number;
+  manualSales?: number;
   percentage: number;
   remaining: number;
   entries: QuotaEntry[];
@@ -1419,6 +1422,17 @@ function QuotaTab() {
                   <span>₱0</span>
                   <span>{formatPeso(quota.target)}</span>
                 </div>
+
+                {quota.deliveredSales !== undefined && (
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-medium text-emerald-800">
+                      Delivered Bookings ({quota.deliveredOrdersCount ?? 0}): <strong>{formatPeso(quota.deliveredSales)}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-3 py-1.5 font-medium text-slate-700">
+                      Manual POS Entries ({quota.entries.length}): <strong>{formatPeso(quota.manualSales ?? 0)}</strong>
+                    </span>
+                  </div>
+                )}
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button

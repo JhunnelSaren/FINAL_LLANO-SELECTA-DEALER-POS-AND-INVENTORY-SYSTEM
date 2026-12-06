@@ -2,51 +2,12 @@ import { Router, Response } from 'express';
 import prisma from '../db.js';
 import { authenticateToken, requireModuleAccess, recordAudit, AuthenticatedRequest } from '../auth.js';
 import { manilaMonthYear } from '../business-time.js';
+import { getMonthlyQuotaSummary } from '../quota.service.js';
 
 const router = Router();
 router.use(authenticateToken, requireModuleAccess('sales-quota'));
 
 const MONTH_YEAR_RE = /^\d{4}-\d{2}$/;
-
-async function getOrCreateQuota(monthYear: string) {
-  let quota = await prisma.selectaPosQuota.findUnique({
-    where: { monthYear },
-    include: {
-      entries: { orderBy: { entryDate: 'desc' } },
-    },
-  });
-
-  if (!quota) {
-    const settings = await prisma.systemSetting.findFirst();
-    const defaultTarget = Number(settings?.defaultQuotaTarget) || 1000000.00;
-
-    quota = await prisma.selectaPosQuota.upsert({
-      where: { monthYear },
-      update: {},
-      create: {
-        monthYear,
-        targetAmount: defaultTarget,
-        recordedSales: 0.0,
-      },
-      include: {
-        entries: { orderBy: { entryDate: 'desc' } },
-      },
-    });
-  }
-
-  const target = Number(quota.targetAmount);
-  const achieved = Number(quota.recordedSales);
-  const percentage = target > 0 ? Number(((achieved / target) * 100).toFixed(1)) : 0;
-  const remaining = Math.max(0, Number((target - achieved).toFixed(2)));
-
-  return {
-    ...quota,
-    target,
-    achieved,
-    percentage,
-    remaining,
-  };
-}
 
 // GET /api/quota (current month or query ?month=)
 router.get('/', async (req, res: Response) => {
@@ -56,7 +17,7 @@ router.get('/', async (req, res: Response) => {
     return res.status(400).json({ error: 'Month-Year must be in YYYY-MM format.' });
   }
   try {
-    res.json(await getOrCreateQuota(monthYear));
+    res.json(await getMonthlyQuotaSummary(monthYear));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -69,7 +30,7 @@ router.get('/:monthYear', async (req, res: Response) => {
     return res.status(400).json({ error: 'Month-Year must be in YYYY-MM format.' });
   }
   try {
-    res.json(await getOrCreateQuota(monthYear));
+    res.json(await getMonthlyQuotaSummary(monthYear));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -133,7 +94,7 @@ router.post('/entry', async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
-    const quota = await getOrCreateQuota(cleanMonth);
+    const quota = await getMonthlyQuotaSummary(cleanMonth);
 
     const entry = await prisma.selectaPosQuotaEntry.create({
       data: {
@@ -150,11 +111,12 @@ router.post('/entry', async (req: AuthenticatedRequest, res: Response) => {
     const allEntries = await prisma.selectaPosQuotaEntry.findMany({ where: { quotaId: quota.id } });
     const newTotal = Number(allEntries.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2));
 
-    const updatedQuota = await prisma.selectaPosQuota.update({
+    await prisma.selectaPosQuota.update({
       where: { id: quota.id },
       data: { recordedSales: newTotal },
-      include: { entries: { orderBy: { entryDate: 'desc' } } },
     });
+
+    const summary = await getMonthlyQuotaSummary(cleanMonth);
 
     await recordAudit('Record Selecta POS Sales', 'Quota', req.user?.name || 'Staff', {
       monthYear: cleanMonth,
@@ -164,11 +126,13 @@ router.post('/entry', async (req: AuthenticatedRequest, res: Response) => {
 
     res.status(201).json({
       entry,
-      quota: updatedQuota,
-      percentage: Number(updatedQuota.targetAmount) > 0
-        ? Number(((newTotal / Number(updatedQuota.targetAmount)) * 100).toFixed(1))
-        : 0,
-      remaining: Math.max(0, Number((Number(updatedQuota.targetAmount) - newTotal).toFixed(2))),
+      quota: summary,
+      deliveredSales: summary.deliveredSales,
+      deliveredOrdersCount: summary.deliveredOrdersCount,
+      manualSales: summary.manualSales,
+      achieved: summary.achieved,
+      percentage: summary.percentage,
+      remaining: summary.remaining,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

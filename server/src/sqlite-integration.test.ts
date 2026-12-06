@@ -279,6 +279,21 @@ describe('SQLite & System Endpoints Verification', () => {
         const bookerStat = (staffPerfRes.body.staff || []).find((s: any) => s.name === 'Test Booker');
         expect(bookerStat).toBeTruthy();
         expect(bookerStat.bookings).toBeGreaterThanOrEqual(1);
+
+        // 12. Monthly Sales Quota and Dashboard reflect delivered booking sales (5 x ₱120 = ₱600)
+        const quotaRes = await request(app)
+          .get('/api/quota')
+          .set('Authorization', `Bearer ${adminToken}`);
+        expect(quotaRes.status).toBe(200);
+        expect(quotaRes.body.deliveredSales).toBeGreaterThanOrEqual(600);
+        expect(quotaRes.body.achieved).toBeGreaterThanOrEqual(600);
+
+        const dashRes = await request(app)
+          .get('/api/dashboard')
+          .set('Authorization', `Bearer ${adminToken}`);
+        expect(dashRes.status).toBe(200);
+        expect(dashRes.body.metrics?.quota?.achieved).toBe(quotaRes.body.achieved);
+        expect(dashRes.body.metrics?.quota?.percentage).toBe(quotaRes.body.percentage);
       } finally {
         await db.customer.update({ where: { id: customer!.id }, data: { currentBalance: origCustomerBalance } }).catch(() => {});
       }

@@ -14,6 +14,15 @@ export function manilaMonthYear(now = new Date()) {
   return `${year}-${String(month + 1).padStart(2, '0')}`;
 }
 
+export function manilaMonthRange(monthYear: string) {
+  const [yearStr, monthStr] = monthYear.split('-');
+  const year = Number(yearStr);
+  const monthIndex = Number(monthStr) - 1;
+  const start = new Date(Date.UTC(year, monthIndex, 1) - MANILA_OFFSET_MS);
+  const nextMonthStart = new Date(Date.UTC(year, monthIndex + 1, 1) - MANILA_OFFSET_MS);
+  return { start, nextMonthStart };
+}
+
 export function manilaDayRange(now = new Date()) {
   const { year, month, day } = manilaDateParts(now);
   const start = new Date(Date.UTC(year, month, day) - MANILA_OFFSET_MS);
