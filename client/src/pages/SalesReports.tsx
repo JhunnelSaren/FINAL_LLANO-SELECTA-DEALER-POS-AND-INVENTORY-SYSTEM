@@ -115,7 +115,7 @@ interface FreezerComplianceReport {
   freezers: Array<{ serialNumber: string; barcode: string; model: string; assignedStoreName: string; area: string; lastVerifiedAt: string | null; status: string }>;
 }
 
-interface StaffMember { name: string; role: string; bookings: number; deliveries: number; collections: number; }
+interface StaffMember { name: string; role: string; bookings: number; deliveries: number; tripsLoaded?: number; collections: number; totalCollected?: number; }
 interface StaffReport {
   staff: StaffMember[];
 }
@@ -142,17 +142,22 @@ function Spinner() {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const key = status.trim().toUpperCase();
   const map: Record<string, string> = {
     PAID: 'bg-green-100 text-green-800',
     PARTIAL: 'bg-yellow-100 text-yellow-800',
     UNPAID: 'bg-red-100 text-red-800',
     OVERDUE: 'bg-red-200 text-red-900 font-semibold',
+    DUE: 'bg-red-100 text-red-800',
+    'DUE SOON': 'bg-amber-100 text-amber-800',
+    COMPLIANT: 'bg-green-100 text-green-800',
     DRAFT: 'bg-gray-100 text-gray-700',
     SUBMITTED: 'bg-blue-100 text-blue-800',
+    'PENDING APPROVAL': 'bg-amber-100 text-amber-800',
     APPROVED: 'bg-green-100 text-green-800',
   };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${map[status] ?? 'bg-gray-100 text-gray-600'}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${map[key] ?? 'bg-gray-100 text-gray-600'}`}>
       {status}
     </span>
   );
@@ -1258,20 +1263,31 @@ function QuotaTab() {
   const [settingTarget, setSettingTarget] = useState(false);
   const [showTargetForm, setShowTargetForm] = useState(false);
 
+  // Add entry form
+  const [showEntryForm, setShowEntryForm] = useState(false);
+  const [entryAmount, setEntryAmount] = useState('');
+  const [entryReference, setEntryReference] = useState('');
+  const [entryDate, setEntryDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
+  const [entryNotes, setEntryNotes] = useState('');
+  const [savingEntry, setSavingEntry] = useState(false);
+
   const fetchQuota = useCallback(async () => {
+    const selectedMonth = month || currentMonth;
+    if (!month) setMonth(currentMonth);
     setLoading(true);
     try {
-      const res = await fetch(`/api/quota?month=${month}`, { headers: authHeaders() });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
+      const res = await fetch(`/api/quota?month=${encodeURIComponent(selectedMonth)}`, { headers: authHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to load Selecta POS quota');
       setQuota(data);
       setTargetAmount(String(data.target ?? ''));
-    } catch {
+    } catch (err: any) {
       setQuota(null);
+      showToast(err.message || 'Failed to load Selecta POS quota', 'error');
     } finally {
       setLoading(false);
     }
-  }, [month]);
+  }, [month, currentMonth, showToast]);
 
   useEffect(() => { fetchQuota(); }, [fetchQuota]);
 
@@ -1284,16 +1300,50 @@ function QuotaTab() {
       const res = await fetch('/api/quota/target', {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ monthYear: month, targetAmount: target }),
+        body: JSON.stringify({ monthYear: month || currentMonth, targetAmount: target }),
       });
-      if (!res.ok) throw new Error();
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Failed to set target');
       showToast('Quota target set!', 'success');
       setShowTargetForm(false);
       await fetchQuota();
-    } catch {
-      showToast('Failed to set target', 'error');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to set target', 'error');
     } finally {
       setSettingTarget(false);
+    }
+  };
+
+  const handleAddEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseFloat(entryAmount);
+    if (!entryReference.trim()) { showToast('Enter the Selecta POS / Z-read reference', 'error'); return; }
+    if (isNaN(amount) || amount <= 0) { showToast('Enter a valid sales amount greater than zero', 'error'); return; }
+    setSavingEntry(true);
+    try {
+      const res = await fetch('/api/quota/entry', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          monthYear: month || currentMonth,
+          selectaPosRef: entryReference.trim(),
+          amount,
+          entryDate,
+          remarks: entryNotes.trim(),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Failed to add entry');
+      showToast('Selecta POS entry recorded!', 'success');
+      setShowEntryForm(false);
+      setEntryAmount('');
+      setEntryReference('');
+      setEntryNotes('');
+      await fetchQuota();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to add entry', 'error');
+    } finally {
+      setSavingEntry(false);
     }
   };
 
@@ -1315,11 +1365,11 @@ function QuotaTab() {
       {/* Month picker */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-wrap gap-3 items-end">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Month</label>
-          <input type="month" value={month} onChange={e => setMonth(e.target.value)}
+          <label htmlFor="quota-month-input" className="block text-xs font-medium text-gray-500 mb-1">Month</label>
+          <input id="quota-month-input" type="month" value={month} onChange={e => setMonth(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
         </div>
-        <button onClick={fetchQuota}
+        <button type="button" onClick={fetchQuota}
           className="bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-4 py-2 text-sm font-semibold transition-colors">
           Load
         </button>
@@ -1334,8 +1384,8 @@ function QuotaTab() {
               {isAdmin && (
                 <form onSubmit={handleSetTarget} className="max-w-xs mx-auto space-y-3">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Set Monthly Target (₱)</label>
-                    <input type="number" min="1" step="0.01" value={targetAmount} onChange={e => setTargetAmount(e.target.value)}
+                    <label htmlFor="quota-initial-target" className="block text-sm font-medium text-gray-700 mb-1">Set Monthly Target (₱)</label>
+                    <input id="quota-initial-target" type="number" min="1" step="0.01" value={targetAmount} onChange={e => setTargetAmount(e.target.value)}
                       required placeholder="e.g. 500000"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
                   </div>
@@ -1352,9 +1402,9 @@ function QuotaTab() {
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
                 <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h3 className="text-base font-semibold text-gray-800">Selecta POS Quota — {month}</h3>
+                    <h3 className="text-base font-semibold text-gray-800">Selecta POS Quota — {quota.monthYear || month}</h3>
                     <p className={`text-sm font-medium mt-0.5 ${textColor}`}>
-                      {quota.percentage.toFixed(1)}% achieved
+                      {quota.percentage.toFixed(1)}% achieved · Remaining: {formatPeso(quota.remaining)}
                     </p>
                   </div>
                   <div className="text-right">
@@ -1371,17 +1421,33 @@ function QuotaTab() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                    {isAdmin && <button onClick={() => { setTargetAmount(String(quota.target)); setShowTargetForm(v => !v); }}
-                      className="border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg px-4 py-2 text-sm font-semibold transition-colors">
+                  <button
+                    type="button"
+                    aria-expanded={showEntryForm}
+                    aria-controls="quota-entry-form"
+                    onClick={() => setShowEntryForm(v => !v)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+                  >
+                    + Add Entry
+                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      aria-expanded={showTargetForm}
+                      aria-controls="quota-target-form"
+                      onClick={() => { setTargetAmount(String(quota.target)); setShowTargetForm(v => !v); }}
+                      className="border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+                    >
                       Edit Monthly Target
-                    </button>}
+                    </button>
+                  )}
                 </div>
 
                 {isAdmin && showTargetForm && (
-                  <form onSubmit={handleSetTarget} className="mt-4 bg-slate-50 rounded-lg p-4 flex flex-col sm:flex-row gap-3 items-end">
+                  <form id="quota-target-form" onSubmit={handleSetTarget} className="mt-4 bg-slate-50 rounded-lg p-4 flex flex-col sm:flex-row gap-3 items-end">
                     <div className="flex-1 w-full">
-                      <label className="block text-xs font-medium text-gray-700 mb-1">Monthly target for {month} (₱)</label>
-                      <input type="number" min="1" step="0.01" value={targetAmount} onChange={e => setTargetAmount(e.target.value)} required
+                      <label htmlFor="quota-target-input" className="block text-xs font-medium text-gray-700 mb-1">Monthly target for {month} (₱)</label>
+                      <input id="quota-target-input" type="number" min="1" step="0.01" value={targetAmount} onChange={e => setTargetAmount(e.target.value)} required
                         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                     </div>
                     <button type="submit" disabled={settingTarget} className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-semibold">
@@ -1390,31 +1456,107 @@ function QuotaTab() {
                   </form>
                 )}
 
+                {showEntryForm && (
+                  <form id="quota-entry-form" onSubmit={handleAddEntry} className="mt-4 bg-rose-50 rounded-lg p-4 space-y-3 border border-rose-100">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="sm:col-span-2">
+                        <label htmlFor="quota-entry-ref" className="block text-xs font-medium text-gray-700 mb-1">Selecta POS / Z-read Reference *</label>
+                        <input
+                          id="quota-entry-ref"
+                          name="selectaPosRef"
+                          type="text"
+                          value={entryReference}
+                          onChange={e => setEntryReference(e.target.value)}
+                          required
+                          placeholder="e.g. POS-ZREAD-2026-1206"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="quota-entry-amount" className="block text-xs font-medium text-gray-700 mb-1">Amount (₱) *</label>
+                        <input
+                          id="quota-entry-amount"
+                          name="amount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={entryAmount}
+                          onChange={e => setEntryAmount(e.target.value)}
+                          required
+                          placeholder="0.00"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="quota-entry-date" className="block text-xs font-medium text-gray-700 mb-1">Entry Date *</label>
+                        <input
+                          id="quota-entry-date"
+                          name="entryDate"
+                          type="date"
+                          value={entryDate}
+                          onChange={e => setEntryDate(e.target.value)}
+                          required
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="quota-entry-notes" className="block text-xs font-medium text-gray-700 mb-1">Notes / Remarks (optional)</label>
+                      <input
+                        id="quota-entry-notes"
+                        name="remarks"
+                        type="text"
+                        value={entryNotes}
+                        onChange={e => setEntryNotes(e.target.value)}
+                        placeholder="e.g. Official Unilever POS Z-Read summary"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={savingEntry}
+                        className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+                      >
+                        {savingEntry ? 'Saving…' : 'Submit Entry'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowEntryForm(false)}
+                        className="border border-gray-300 bg-white text-gray-700 rounded-lg px-4 py-2 text-sm hover:bg-gray-50 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               {/* Entry History */}
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="px-5 py-3 border-b border-gray-100">
-                  <h3 className="text-sm font-semibold text-gray-700">Entry History</h3>
+                <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+                  <h3 id="quota-history-heading" className="text-sm font-semibold text-gray-700">Entry History</h3>
+                  <span className="text-xs text-gray-500">{quota.entries.length} entry(ies)</span>
                 </div>
-                <div className="overflow-x-auto">
+                <div tabIndex={0} role="region" aria-labelledby="quota-history-heading" className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        {['Date', 'POS Reference', 'Amount', 'Recorded By'].map(h => (
+                        {['Date', 'POS Reference', 'Amount', 'Recorded By', 'Remarks'].map(h => (
                           <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {quota.entries.length === 0 ? (
-                        <tr><td colSpan={4} className="text-center py-8 text-gray-400">No entries yet.</td></tr>
+                        <tr><td colSpan={5} className="text-center py-8 text-gray-400">No entries yet.</td></tr>
                       ) : quota.entries.map(entry => (
                         <tr key={entry.id} className="hover:bg-gray-50">
                           <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{formatDate(entry.entryDate)}</td>
-                          <td className="px-4 py-3 text-sm text-gray-600">{entry.selectaPosRef}</td>
-                          <td className="px-4 py-3 text-sm font-semibold text-gray-900">{formatPeso(entry.amount)}</td>
+                          <td className="px-4 py-3 text-sm font-medium text-gray-800">{entry.selectaPosRef}</td>
+                          <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{formatPeso(entry.amount)}</td>
                           <td className="px-4 py-3 text-sm text-gray-600">{entry.enteredBy}</td>
+                          <td className="px-4 py-3 text-sm text-gray-500">{entry.remarks || '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1469,11 +1611,11 @@ function ReportsTab() {
         staff: '/api/reports/staff-performance',
       };
       const res = await fetch(`${endpointMap[key]}?${params}`, { headers: authHeaders() });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to generate report');
       setReportData(p => ({ ...p, [key]: data }));
-    } catch {
-      showToast('Failed to generate report', 'error');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to generate report', 'error');
     } finally {
       setLoadingReport(p => ({ ...p, [key]: false }));
     }
@@ -1486,7 +1628,10 @@ function ReportsTab() {
       if (endDates[key]) params.set('dateTo', endDates[key]);
       if (routes[key]) params.set('route', routes[key]);
       const res = await fetch(`/api/reports/${type}?${params}`, { headers: authHeaders() });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || 'Export failed');
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1494,8 +1639,8 @@ function ReportsTab() {
       a.download = `${type}-report.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch {
-      showToast('Export failed', 'error');
+    } catch (err: any) {
+      showToast(err.message || 'Export failed', 'error');
     }
   };
 
@@ -1568,7 +1713,9 @@ function ReportsTab() {
                       {['Product', 'SKU', 'Qty', 'Revenue'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                     </tr></thead>
                     <tbody className="divide-y divide-gray-100">
-                      {d.byProduct.map((p, i) => (
+                      {d.byProduct.length === 0 ? (
+                        <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-400">No product sales found for the selected filters.</td></tr>
+                      ) : d.byProduct.map((p, i) => (
                         <tr key={i} className="hover:bg-gray-50">
                           <td className="px-3 py-2 font-medium">{p.name}</td>
                           <td className="px-3 py-2 font-mono text-gray-500">{p.sku}</td>
@@ -1588,7 +1735,9 @@ function ReportsTab() {
                       {['Customer', 'Orders', 'Revenue'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                     </tr></thead>
                     <tbody className="divide-y divide-gray-100">
-                      {d.byCustomer.map((c, i) => (
+                      {d.byCustomer.length === 0 ? (
+                        <tr><td colSpan={3} className="px-3 py-4 text-center text-gray-400">No customer orders found for the selected filters.</td></tr>
+                      ) : d.byCustomer.map((c, i) => (
                         <tr key={i} className="hover:bg-gray-50">
                           <td className="px-3 py-2 font-medium">{c.name}</td>
                           <td className="px-3 py-2">{c.orders}</td>
@@ -1662,7 +1811,9 @@ function ReportsTab() {
                     {['Product', 'Ordered', 'Delivered', 'Shortage', 'Rate'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100">
-                    {d.byProduct.map((p, i) => (
+                    {d.byProduct.length === 0 ? (
+                      <tr><td colSpan={5} className="px-3 py-4 text-center text-gray-400">No delivery runs found for the selected filters.</td></tr>
+                    ) : d.byProduct.map((p, i) => (
                       <tr key={i} className="hover:bg-gray-50">
                         <td className="px-3 py-2 font-medium">{p.name}</td>
                         <td className="px-3 py-2">{p.ordered}</td>
@@ -1715,7 +1866,9 @@ function ReportsTab() {
                     {['Customer', 'Invoices', 'Oldest Invoice', 'Balance'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100">
-                    {d.customers.map((c, i) => (
+                    {d.customers.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-400">No outstanding customer balances.</td></tr>
+                    ) : d.customers.map((c, i) => (
                       <tr key={i} className="hover:bg-gray-50">
                         <td className="px-3 py-2 font-medium">{c.name}</td>
                         <td className="px-3 py-2">{c.invoiceCount}</td>
@@ -1744,6 +1897,10 @@ function ReportsTab() {
               className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors">
               {loadingReport.cash ? '…' : 'Generate'}
             </button>
+            <button onClick={() => exportReport('cash-discrepancies', 'cash')}
+              className="border border-gray-300 text-gray-600 hover:bg-gray-50 rounded-lg px-4 py-1.5 text-sm transition-colors">
+              Export
+            </button>
           </div>
         </div>
         {reportData.cash && (() => {
@@ -1762,7 +1919,9 @@ function ReportsTab() {
                     {['Run #', 'Route', 'Date', 'Expected', 'Actual', 'Variance'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100">
-                    {d.records.map((r, i) => (
+                    {d.records.length === 0 ? (
+                      <tr><td colSpan={6} className="px-3 py-4 text-center text-gray-400">No reconciliation records found for the selected dates.</td></tr>
+                    ) : d.records.map((r, i) => (
                       <tr key={i} className="hover:bg-gray-50">
                         <td className="px-3 py-2 font-mono font-semibold text-rose-700">{r.runNumber}</td>
                         <td className="px-3 py-2">{r.route}</td>
@@ -1794,6 +1953,10 @@ function ReportsTab() {
               className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors">
               {loadingReport.freezer ? '…' : 'Generate'}
             </button>
+            <button onClick={() => exportReport('freezer-compliance', 'freezer')}
+              className="border border-gray-300 text-gray-600 hover:bg-gray-50 rounded-lg px-4 py-1.5 text-sm transition-colors">
+              Export
+            </button>
           </div>
         </div>
         {reportData.freezer && (() => {
@@ -1814,7 +1977,9 @@ function ReportsTab() {
                     {['Serial #', 'Barcode', 'Model', 'Store / Area', 'Last Verified', 'Status'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100">
-                    {d.freezers.map((freezer, i) => (
+                    {d.freezers.length === 0 ? (
+                      <tr><td colSpan={6} className="px-3 py-4 text-center text-gray-400">No freezers found.</td></tr>
+                    ) : d.freezers.map((freezer, i) => (
                       <tr key={i} className="hover:bg-gray-50">
                         <td className="px-3 py-2 font-medium">{freezer.serialNumber}</td>
                         <td className="px-3 py-2 font-mono">{freezer.barcode}</td>
@@ -1845,6 +2010,10 @@ function ReportsTab() {
               className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors">
               {loadingReport.staff ? '…' : 'Generate'}
             </button>
+            <button onClick={() => exportReport('staff-performance', 'staff')}
+              className="border border-gray-300 text-gray-600 hover:bg-gray-50 rounded-lg px-4 py-1.5 text-sm transition-colors">
+              Export
+            </button>
           </div>
         </div>
         {reportData.staff && (() => {
@@ -1853,16 +2022,19 @@ function ReportsTab() {
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-full text-xs border rounded-lg overflow-hidden">
                 <thead className="bg-gray-50"><tr>
-                  {['Name', 'Role', 'Bookings', 'Deliveries', 'Collections'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
+                  {['Name', 'Role', 'Bookings', 'Deliveries', 'Collections', 'Total Collected'].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500">{h}</th>)}
                 </tr></thead>
                 <tbody className="divide-y divide-gray-100">
-                  {d.staff.map((s, i) => (
+                  {d.staff.length === 0 ? (
+                    <tr><td colSpan={6} className="px-3 py-4 text-center text-gray-400">No staff activity found for the selected dates.</td></tr>
+                  ) : d.staff.map((s, i) => (
                     <tr key={i} className="hover:bg-gray-50">
                       <td className="px-3 py-2 font-medium">{s.name}</td>
                       <td className="px-3 py-2 text-gray-500">{s.role}</td>
                       <td className="px-3 py-2">{s.bookings}</td>
                       <td className="px-3 py-2">{s.deliveries}</td>
                       <td className="px-3 py-2">{s.collections}</td>
+                      <td className="px-3 py-2 font-semibold">{formatPeso(s.totalCollected ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>

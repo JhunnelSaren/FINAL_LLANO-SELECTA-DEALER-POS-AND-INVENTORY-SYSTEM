@@ -684,6 +684,12 @@ router.post('/stops/:stopId/record', authenticateToken, requireModuleAccess('ord
         include: { items: true, invoice: { include: { payments: true } } },
       }),
     );
+    writeBatch.push(
+      prisma.booking.update({
+        where: { id: stop.bookingId },
+        data: { status: 'Delivered' },
+      }),
+    );
     if (otherPendingCount === 0) {
       writeBatch.push(
         prisma.deliveryRun.update({

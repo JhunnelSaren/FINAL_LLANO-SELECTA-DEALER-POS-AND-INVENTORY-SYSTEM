@@ -42,7 +42,7 @@ router.get('/', authenticateToken, async (req, res: Response) => {
         customer: true,
         items: true,
       },
-      orderBy: { bookingDate: 'desc' },
+      orderBy: [{ bookingDate: 'desc' }, { createdAt: 'desc' }],
     });
 
     res.json(bookings);
@@ -538,8 +538,8 @@ router.get('/export', authenticateToken, async (req, res: Response) => {
           'Product SKU': item.productId,
           'Product Name': item.productName,
           'Quantity': item.quantity,
-          'Unit Price (₱)': item.unitPrice,
-          'Line Total (₱)': item.lineTotal,
+          'Unit Price (₱)': Number(item.unitPrice) || 0,
+          'Line Total (₱)': Number(item.lineTotal) || 0,
           'Notes': b.notes || '',
         });
       }

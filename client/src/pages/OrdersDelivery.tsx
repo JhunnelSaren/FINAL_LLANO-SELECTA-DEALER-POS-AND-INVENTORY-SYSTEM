@@ -169,7 +169,98 @@ function BookingsTab() {
     } catch (e: any) { showToast(e.message, 'error'); }
   };
 
-  const grandTotal = bookings.reduce((s, b) => s + b.subtotal, 0);
+  const activeBookings = bookings.filter(b => b.status !== 'Delivered');
+  const deliveredBookings = bookings.filter(b => b.status === 'Delivered');
+
+  const renderBookingsSection = ({
+    headingId,
+    title,
+    subtitle,
+    rows,
+    emptyMessage,
+    totalLabel,
+    isHistory = false,
+  }: {
+    headingId: string;
+    title: string;
+    subtitle: string;
+    rows: Booking[];
+    emptyMessage: string;
+    totalLabel: string;
+    isHistory?: boolean;
+  }) => {
+    const sectionTotal = rows.reduce((s, b) => s + Number(b.subtotal || 0), 0);
+    return (
+      <section className={`bg-white rounded-xl border overflow-hidden ${isHistory ? 'border-emerald-200/80 shadow-sm' : ''}`}>
+        <div className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${isHistory ? 'bg-emerald-50/70' : 'bg-slate-50'}`}>
+          <div>
+            <h3 id={headingId} className="text-sm font-bold text-slate-800 flex items-center gap-2">
+              {isHistory && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+              <span>{title}</span>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isHistory ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
+                {rows.length}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+          </div>
+          {rows.length > 0 && (
+            <span className={`text-xs font-bold ${isHistory ? 'text-emerald-700' : 'text-rose-700'}`}>
+              Total: {formatPeso(sectionTotal)}
+            </span>
+          )}
+        </div>
+        <div tabIndex={0} role="region" aria-labelledby={headingId} className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b">
+              <tr>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600">Booking #</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600">Date</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600">Area</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600">Store</th>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600">Booker</th>
+                <th className="text-right px-4 py-3 font-semibold text-slate-600">Items</th>
+                <th className="text-right px-4 py-3 font-semibold text-slate-600">Total</th>
+                <th className="text-center px-4 py-3 font-semibold text-slate-600">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr>
+              ) : rows.length === 0 ? (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">{emptyMessage}</td></tr>
+              ) : rows.map(b => (
+                <tr key={b.id} className={`border-b hover:bg-slate-50 ${isHistory ? 'bg-emerald-50/10' : ''}`}>
+                  <td className="px-4 py-3 font-medium text-rose-700 whitespace-nowrap">{b.bookingNumber}</td>
+                  <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDate(b.bookingDate)}</td>
+                  <td className="px-4 py-3 text-slate-600">{b.area}</td>
+                  <td className="px-4 py-3 font-medium">{b.storeName}</td>
+                  <td className="px-4 py-3 text-slate-600">{b.bookerName}</td>
+                  <td className="px-4 py-3 text-right">{b.items?.length || 0}</td>
+                  <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">{formatPeso(b.subtotal)}</td>
+                  <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <span className={`px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(b.status)}`}>{b.status}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {rows.length > 0 && (
+              <tfoot className="bg-slate-50 border-t">
+                <tr>
+                  <td colSpan={6} className="px-4 py-3 text-right font-semibold text-slate-600">
+                    {rows.length} {totalLabel}:
+                  </td>
+                  <td className={`px-4 py-3 text-right font-bold ${isHistory ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    {formatPeso(sectionTotal)}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </section>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -192,26 +283,26 @@ function BookingsTab() {
         <button onClick={handleExport} className="bg-white border text-slate-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-50 flex items-center gap-2"><Download className="h-4 w-4" />Export Excel</button>
         <button onClick={handleConsolidated} className="bg-white border text-slate-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-50">Summary</button>
       </div>
-      <div className="bg-white rounded-xl border overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b"><tr><th className="text-left px-4 py-3 font-semibold text-slate-600">Booking #</th><th className="text-left px-4 py-3 font-semibold text-slate-600">Date</th><th className="text-left px-4 py-3 font-semibold text-slate-600">Area</th><th className="text-left px-4 py-3 font-semibold text-slate-600">Store</th><th className="text-left px-4 py-3 font-semibold text-slate-600">Booker</th><th className="text-right px-4 py-3 font-semibold text-slate-600">Items</th><th className="text-right px-4 py-3 font-semibold text-slate-600">Total</th><th className="text-center px-4 py-3 font-semibold text-slate-600">Status</th></tr></thead>
-          <tbody>
-            {loading ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Loading...</td></tr> : bookings.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">No bookings found</td></tr> : bookings.map(b => (
-              <tr key={b.id} className="border-b hover:bg-slate-50">
-                <td className="px-4 py-3 font-medium text-rose-700">{b.bookingNumber}</td>
-                <td className="px-4 py-3 text-slate-600">{formatDate(b.bookingDate)}</td>
-                <td className="px-4 py-3 text-slate-600">{b.area}</td>
-                <td className="px-4 py-3 font-medium">{b.storeName}</td>
-                <td className="px-4 py-3 text-slate-600">{b.bookerName}</td>
-                <td className="px-4 py-3 text-right">{b.items?.length || 0}</td>
-                <td className="px-4 py-3 text-right font-semibold">{formatPeso(b.subtotal)}</td>
-                <td className="px-4 py-3 text-center"><span className={`px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(b.status)}`}>{b.status}</span></td>
-              </tr>
-            ))}
-          </tbody>
-          {bookings.length > 0 && <tfoot className="bg-slate-50 border-t"><tr><td colSpan={6} className="px-4 py-3 text-right font-semibold text-slate-600">{bookings.length} booking(s) — Grand Total:</td><td className="px-4 py-3 text-right font-bold text-rose-700">{formatPeso(grandTotal)}</td><td /></tr></tfoot>}
-        </table>
-      </div>
+      {fStatus !== 'Delivered' && renderBookingsSection({
+        headingId: 'active-bookings-heading',
+        title: 'Active Bookings',
+        subtitle: 'Pending, prepared, in-transit, and backloaded store orders',
+        rows: activeBookings,
+        emptyMessage: deliveredBookings.length > 0
+          ? 'No active bookings — completed deliveries appear in the Delivered Bookings History below.'
+          : 'No bookings found',
+        totalLabel: 'active booking(s) — Subtotal',
+      })}
+
+      {(fStatus === 'Delivered' || (fStatus === 'all' && deliveredBookings.length > 0)) && renderBookingsSection({
+        headingId: 'delivered-bookings-history-heading',
+        title: 'Delivered Bookings History',
+        subtitle: 'Completed store deliveries recorded from delivery runs',
+        rows: deliveredBookings,
+        emptyMessage: 'No delivered bookings found',
+        totalLabel: 'delivered booking(s) — History Total',
+        isHistory: true,
+      })}
 
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>

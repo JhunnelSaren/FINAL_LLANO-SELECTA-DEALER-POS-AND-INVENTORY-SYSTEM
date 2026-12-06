@@ -224,6 +224,9 @@ describe('SQLite & System Endpoints Verification', () => {
         const completedRun = await db.deliveryRun.findUnique({ where: { id: createdRunId } });
         expect(completedRun?.status).toBe('Delivered');
 
+        const deliveredBooking = await db.booking.findUnique({ where: { id: createdBookingId! } });
+        expect(deliveredBooking?.status).toBe('Delivered');
+
         // 9. Staff can record payment on the generated invoice in Receipts & Customer Bills
         const staffRes = await request(app)
           .post('/api/auth/login')
@@ -235,6 +238,47 @@ describe('SQLite & System Endpoints Verification', () => {
           .send({ amount: 100, paymentMethod: 'Cash' });
         expect(payRes.status).toBe(201);
         expect(Number(payRes.body.payment?.amount)).toBe(100);
+
+        // 10. Submit reconciliation with cash variance -> Pending Approval, then Admin Approve & finalize
+        const submitRecRes = await request(app)
+          .post(`/api/reconciliation/${createdRunId}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            actualCashCounted: 50,
+            discrepancyReason: 'Test cash variance before approval',
+            approveException: false,
+          });
+        expect(submitRecRes.status).toBe(200);
+        expect(submitRecRes.body.status).toBe('Pending Approval');
+        const recId = submitRecRes.body.reconciliation?.id;
+        expect(recId).toBeTruthy();
+
+        const approveRecRes = await request(app)
+          .post(`/api/reconciliation/${recId}/approve`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({});
+        expect(approveRecRes.status).toBe(200);
+        expect(approveRecRes.body.success).toBe(true);
+        expect(approveRecRes.body.reconciliation?.status).toBe('Approved');
+
+        const reconciledRun = await db.deliveryRun.findUnique({ where: { id: createdRunId } });
+        expect(reconciledRun?.status).toBe('Reconciled');
+        const closedProduct = await db.product.findUnique({ where: { id: testSku } });
+        expect(closedProduct?.stock).toBe(0);
+        expect(closedProduct?.reservedStock).toBe(0);
+        const closeoutLedger = await db.inventoryLedger.findFirst({
+          where: { productId: testSku, movementType: 'Delivery Closeout' },
+        });
+        expect(closeoutLedger).toBeTruthy();
+
+        // 11. Staff Performance report counts bookings made by bookerName
+        const staffPerfRes = await request(app)
+          .get('/api/reports/staff-performance')
+          .set('Authorization', `Bearer ${adminToken}`);
+        expect(staffPerfRes.status).toBe(200);
+        const bookerStat = (staffPerfRes.body.staff || []).find((s: any) => s.name === 'Test Booker');
+        expect(bookerStat).toBeTruthy();
+        expect(bookerStat.bookings).toBeGreaterThanOrEqual(1);
       } finally {
         await db.customer.update({ where: { id: customer!.id }, data: { currentBalance: origCustomerBalance } }).catch(() => {});
       }
@@ -380,6 +424,65 @@ describe('SQLite & System Endpoints Verification', () => {
         await db.freezer.deleteMany({ where: { id: storeFreezerId } }).catch(() => {});
       }
       await db.customer.update({ where: { id: customer!.id }, data: { freezerSerial: origSerial } }).catch(() => {});
+    }
+  }, 15000);
+
+  it('supports Selecta POS Quota updates, entries, and all Reports endpoints including Excel exports', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ usernameOrEmail: 'admin', password: 'admin123' });
+    const adminToken = adminLogin.body.token;
+    const testMonth = '2099-12';
+
+    try {
+      const getQuotaRes = await request(app)
+        .get(`/api/quota?month=${testMonth}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(getQuotaRes.status).toBe(200);
+      expect(getQuotaRes.body.monthYear).toBe(testMonth);
+
+      const targetRes = await request(app)
+        .post('/api/quota/target')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ monthYear: testMonth, targetAmount: 500000 });
+      expect(targetRes.status).toBe(200);
+      expect(Number(targetRes.body.targetAmount)).toBe(500000);
+
+      const entryRes = await request(app)
+        .post('/api/quota/entry')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          monthYear: testMonth,
+          selectaPosRef: 'POS-ZREAD-TEST-001',
+          amount: 125000,
+          entryDate: '2099-12-06',
+          remarks: 'Integration test POS entry',
+        });
+      expect(entryRes.status).toBe(201);
+      expect(Number(entryRes.body.quota?.recordedSales)).toBe(125000);
+      expect(entryRes.body.percentage).toBe(25);
+      expect(entryRes.body.remaining).toBe(375000);
+
+      const endpoints = [
+        '/api/reports/sales',
+        '/api/reports/fulfillment',
+        '/api/reports/receivables',
+        '/api/reports/cash-discrepancies',
+        '/api/reports/freezer-compliance',
+        '/api/reports/staff-performance',
+      ];
+      for (const endpoint of endpoints) {
+        const jsonRes = await request(app).get(endpoint).set('Authorization', `Bearer ${adminToken}`);
+        expect(jsonRes.status).toBe(200);
+
+        const xlsxRes = await request(app)
+          .get(`${endpoint}?exportExcel=true`)
+          .set('Authorization', `Bearer ${adminToken}`);
+        expect(xlsxRes.status).toBe(200);
+        expect(xlsxRes.headers['content-type']).toContain('spreadsheetml.sheet');
+      }
+    } finally {
+      await db.selectaPosQuota.deleteMany({ where: { monthYear: testMonth } }).catch(() => {});
     }
   }, 15000);
 });
